@@ -100,13 +100,13 @@
     background: #fff;
     color: var(--text);
   }
-  input:focus, textarea:focus { outline: none; border-color: var(--primary-light); }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary-light); }
   .input-with-btn {
     display: flex;
     gap: 8px;
     align-items: stretch;
   }
-  .input-with-btn input { flex: 1; }
+  .input-with-btn input, .input-with-btn select { flex: 1; }
   .input-with-btn .btn { white-space: nowrap; padding: 0 12px; }
   .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
   .check-item {
@@ -147,7 +147,21 @@
   table.pers-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   table.pers-table th, table.pers-table td { border: 1px solid #e2e8f0; padding: 6px; text-align: center; }
   table.pers-table th { background: #f1f5f9; color: var(--primary); }
-  table.pers-table td:first-child { text-align: left; width: 45%; }
+  table.pers-table td:first-child { text-align: left; width: 48%; }
+  .pers-name-wrap { display: flex; gap: 4px; align-items: center; }
+  .pers-name-wrap select, .pers-name-wrap input { padding: 7px 8px; font-size: 0.9rem; }
+  .team-quickbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    background: #f8fafc;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #e2e8f0;
+  }
   .outlier-row {
     display: grid;
     grid-template-columns: 110px 1fr 1fr auto;
@@ -216,7 +230,7 @@
     z-index: 100;
     flex-wrap: wrap;
   }
-  /* Modal for Archive */
+  /* Modal */
   .modal-backdrop {
     display: none;
     position: fixed;
@@ -268,6 +282,25 @@
     width: 22px;
     height: 22px;
     accent-color: var(--primary);
+    cursor: pointer;
+  }
+  .preset-row {
+    display: grid;
+    grid-template-columns: 1.6fr repeat(4, auto);
+    gap: 8px;
+    align-items: center;
+    padding: 8px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    margin-bottom: 8px;
+    background: #f8fafc;
+  }
+  .preset-row label {
+    font-size: 0.8rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
     cursor: pointer;
   }
 
@@ -334,10 +367,13 @@
     .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; margin-bottom: 10px; padding: 12px; }
     .photo-card { break-inside: avoid; border: 1px solid #999; }
     .photo-card img { height: 150px; }
+    .pers-select { display: none !important; }
+    .pers-print-name { display: inline !important; }
 
     body.batch-printing #form-root { display: none !important; }
     body.batch-printing #batch-print-container { display: block !important; }
   }
+  .pers-print-name { display: none; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -384,7 +420,12 @@
     <div class="grid-2" style="margin-top:10px;">
       <div>
         <label class="field-label">Aufsichtsführende Person</label>
-        <input type="text" data-field="aufsicht" placeholder="Name">
+        <div class="input-with-btn">
+          <input type="text" data-field="aufsicht" id="aufsicht-field" placeholder="Name auswählen oder eintippen">
+          <select id="aufsicht-select" class="no-print" style="max-width:165px;" onchange="if(this.value){document.getElementById('aufsicht-field').value=this.value; this.value='';}">
+            <option value="">Team wählen…</option>
+          </select>
+        </div>
       </div>
       <div>
         <label class="field-label">Rettungspunkt / genaue Zufahrt</label>
@@ -399,6 +440,13 @@
   <!-- 2. Personal -->
   <div class="card">
     <h2>2. Personal, Qualifikation &amp; Unterweisung</h2>
+    <div class="team-quickbar no-print">
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary" style="padding:7px 12px; font-size:0.82rem;" onclick="fillFullTeam()">Komplettes 4er-Team einfügen</button>
+        <button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:0.82rem;" onclick="openTeamModal()">⚙️ Stamm-Team verwalten</button>
+      </div>
+      <span style="font-size:0.78rem; color:var(--muted);">Namen &amp; Qualifikationen einmal speichern</span>
+    </div>
     <div style="overflow-x:auto;">
       <table class="pers-table">
         <thead>
@@ -561,7 +609,12 @@
       </div>
       <div>
         <label class="field-label">Name des Verantwortlichen</label>
-        <input type="text" data-field="verantwortlicher" placeholder="Vor- und Nachname">
+        <div class="input-with-btn">
+          <input type="text" data-field="verantwortlicher" id="verantw-field" placeholder="Vor- und Nachname">
+          <select id="verantw-select" class="no-print" style="max-width:165px;" onchange="if(this.value){document.getElementById('verantw-field').value=this.value; this.value='';}">
+            <option value="">Team wählen…</option>
+          </select>
+        </div>
       </div>
     </div>
     <label class="field-label">Unterschrift (mit Finger oder Stift zeichnen)</label>
@@ -579,6 +632,23 @@
 <div class="bottom-bar no-print">
   <button class="btn btn-primary" onclick="saveToArchive()">Im Tablet speichern</button>
   <button class="btn btn-outline" onclick="printSingle()">Als PDF drucken / sichern</button>
+</div>
+
+<!-- Stamm-Team Modal -->
+<div class="modal-backdrop" id="team-modal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0; color:var(--primary);">Stamm-Team verwalten (4 Personen)</h2>
+      <button class="btn btn-outline" onclick="closeTeamModal()">Schließen</button>
+    </div>
+    <p style="font-size:0.84rem; color:#64748b; margin-top:0;">
+      Tragen Sie hier einmalig Ihre 4 festen Teammitglieder samt Qualifikationen ein. Danach können Sie sie in Abschnitt 2 per Klick auswählen – die Qualifikationen werden automatisch mit angehakt.
+    </p>
+    <div id="team-presets-editor"></div>
+    <div style="margin-top:14px; display:flex; justify-content:flex-end; gap:8px;">
+      <button class="btn btn-primary" onclick="saveTeamPresets()">Team speichern</button>
+    </div>
+  </div>
 </div>
 
 <!-- Archiv Modal -->
@@ -604,22 +674,200 @@
 
 <script>
   const STORAGE_KEY = 'svlfg_baum_gbu_v1';
+  const TEAM_STORAGE_KEY = 'svlfg_team_presets_v1';
   const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
   let currentPhotos = [];
   let selectedIndices = new Set();
 
-  // Init Personal Rows (nur originale SVLFG-Qualifikationen: AS-Baum I, AS-Baum II, SKT A, SKT B/K)
+  function getTeamPresets() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(TEAM_STORAGE_KEY) || 'null');
+      if (Array.isArray(saved) && saved.length === 4) return saved;
+    } catch (e) {}
+    return [
+      { name: '', as1: false, as2: false, skta: false, sktb: false },
+      { name: '', as1: false, as2: false, skta: false, sktb: false },
+      { name: '', as1: false, as2: false, skta: false, sktb: false },
+      { name: '', as1: false, as2: false, skta: false, sktb: false }
+    ];
+  }
+
+  function setTeamPresets(arr) {
+    localStorage.setItem(TEAM_STORAGE_KEY, JSON.stringify(arr));
+  }
+
+  // Init Personal Rows
   const persBody = document.getElementById('pers-body');
   for (let i = 1; i <= 4; i++) {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td><input type="text" data-field="p_name_${i}" placeholder="Name ${i}" style="padding:6px;"></td>
-      <td><input type="checkbox" data-field="p_as1_${i}"></td>
-      <td><input type="checkbox" data-field="p_as2_${i}"></td>
-      <td><input type="checkbox" data-field="p_skta_${i}"></td>
-      <td><input type="checkbox" data-field="p_sktb_${i}"></td>
+      <td>
+        <div class="pers-name-wrap">
+          <select class="pers-select no-print" id="p_sel_${i}" onchange="onSelectPreset(${i}, this.value)">
+            <option value="">— Auswählen —</option>
+          </select>
+          <input type="text" data-field="p_name_${i}" id="p_name_${i}" placeholder="Name ${i}" style="display:none;" oninput="syncPrintName(${i})">
+          <button type="button" class="btn btn-outline no-print" id="p_edit_${i}" title="Freitext eingeben / Auswahl umschalten" style="padding:6px 8px; font-size:0.78rem;" onclick="toggleCustomName(${i})">✎</button>
+          <span class="pers-print-name" id="p_print_${i}"></span>
+        </div>
+      </td>
+      <td><input type="checkbox" data-field="p_as1_${i}" id="p_as1_${i}"></td>
+      <td><input type="checkbox" data-field="p_as2_${i}" id="p_as2_${i}"></td>
+      <td><input type="checkbox" data-field="p_skta_${i}" id="p_skta_${i}"></td>
+      <td><input type="checkbox" data-field="p_sktb_${i}" id="p_sktb_${i}"></td>
     `;
     persBody.appendChild(tr);
+  }
+
+  function syncPrintName(rowIdx) {
+    const val = document.getElementById(`p_name_${rowIdx}`).value;
+    document.getElementById(`p_print_${rowIdx}`).textContent = val;
+  }
+
+  function toggleCustomName(rowIdx, forceInput = null) {
+    const sel = document.getElementById(`p_sel_${rowIdx}`);
+    const inp = document.getElementById(`p_name_${rowIdx}`);
+    const showInput = forceInput !== null ? forceInput : (inp.style.display === 'none');
+    if (showInput) {
+      sel.style.display = 'none';
+      inp.style.display = 'block';
+      inp.focus();
+    } else {
+      inp.style.display = 'none';
+      sel.style.display = 'block';
+    }
+  }
+
+  function refreshTeamDropdowns() {
+    const presets = getTeamPresets();
+    const namedPresets = presets.filter(p => p.name && p.name.trim());
+
+    // Update row dropdowns
+    for (let i = 1; i <= 4; i++) {
+      const sel = document.getElementById(`p_sel_${i}`);
+      const currentVal = document.getElementById(`p_name_${i}`).value;
+      sel.innerHTML = `<option value="">— Person ${i} wählen —</option>` +
+        namedPresets.map((p, idx) => `<option value="${idx}">${p.name}</option>`).join('') +
+        `<option value="__custom__">+ Anderen Namen tippen…</option>`;
+
+      const matchIdx = namedPresets.findIndex(p => p.name === currentVal);
+      if (matchIdx !== -1) {
+        sel.value = String(matchIdx);
+        sel.style.display = 'block';
+        document.getElementById(`p_name_${i}`).style.display = 'none';
+      } else if (currentVal) {
+        sel.style.display = 'none';
+        document.getElementById(`p_name_${i}`).style.display = 'block';
+      } else {
+        sel.value = '';
+        sel.style.display = 'block';
+        document.getElementById(`p_name_${i}`).style.display = 'none';
+      }
+      syncPrintName(i);
+    }
+
+    // Update Aufsicht & Verantwortlicher quick dropdowns
+    ['aufsicht-select', 'verantw-select'].forEach(id => {
+      const s = document.getElementById(id);
+      if (!s) return;
+      s.innerHTML = `<option value="">Team wählen…</option>` +
+        namedPresets.map(p => `<option value="${p.name.replace(/"/g, '&quot;')}">${p.name}</option>`).join('');
+    });
+  }
+
+  function onSelectPreset(rowIdx, val) {
+    const inp = document.getElementById(`p_name_${rowIdx}`);
+    if (val === '__custom__') {
+      inp.value = '';
+      syncPrintName(rowIdx);
+      toggleCustomName(rowIdx, true);
+      return;
+    }
+    if (val === '') {
+      inp.value = '';
+      document.getElementById(`p_as1_${rowIdx}`).checked = false;
+      document.getElementById(`p_as2_${rowIdx}`).checked = false;
+      document.getElementById(`p_skta_${rowIdx}`).checked = false;
+      document.getElementById(`p_sktb_${rowIdx}`).checked = false;
+      syncPrintName(rowIdx);
+      return;
+    }
+    const namedPresets = getTeamPresets().filter(p => p.name && p.name.trim());
+    const person = namedPresets[Number(val)];
+    if (person) {
+      inp.value = person.name;
+      document.getElementById(`p_as1_${rowIdx}`).checked = !!person.as1;
+      document.getElementById(`p_as2_${rowIdx}`).checked = !!person.as2;
+      document.getElementById(`p_skta_${rowIdx}`).checked = !!person.skta;
+      document.getElementById(`p_sktb_${rowIdx}`).checked = !!person.sktb;
+      syncPrintName(rowIdx);
+    }
+  }
+
+  function fillFullTeam() {
+    const namedPresets = getTeamPresets().filter(p => p.name && p.name.trim());
+    if (!namedPresets.length) {
+      openTeamModal();
+      return;
+    }
+    for (let i = 1; i <= 4; i++) {
+      const person = namedPresets[i - 1];
+      const inp = document.getElementById(`p_name_${i}`);
+      const sel = document.getElementById(`p_sel_${i}`);
+      if (person) {
+        inp.value = person.name;
+        document.getElementById(`p_as1_${i}`).checked = !!person.as1;
+        document.getElementById(`p_as2_${i}`).checked = !!person.as2;
+        document.getElementById(`p_skta_${i}`).checked = !!person.skta;
+        document.getElementById(`p_sktb_${i}`).checked = !!person.sktb;
+        sel.style.display = 'block';
+        inp.style.display = 'none';
+        sel.value = String(i - 1);
+      } else {
+        inp.value = '';
+        document.getElementById(`p_as1_${i}`).checked = false;
+        document.getElementById(`p_as2_${i}`).checked = false;
+        document.getElementById(`p_skta_${i}`).checked = false;
+        document.getElementById(`p_sktb_${i}`).checked = false;
+        sel.value = '';
+      }
+      syncPrintName(i);
+    }
+  }
+
+  function openTeamModal() {
+    const presets = getTeamPresets();
+    const editor = document.getElementById('team-presets-editor');
+    editor.innerHTML = presets.map((p, idx) => `
+      <div class="preset-row">
+        <input type="text" id="tp_name_${idx}" placeholder="Person ${idx + 1} (Vor- & Nachname)" value="${(p.name || '').replace(/"/g, '&quot;')}">
+        <label><input type="checkbox" id="tp_as1_${idx}" ${p.as1 ? 'checked' : ''}>AS I</label>
+        <label><input type="checkbox" id="tp_as2_${idx}" ${p.as2 ? 'checked' : ''}>AS II</label>
+        <label><input type="checkbox" id="tp_skta_${idx}" ${p.skta ? 'checked' : ''}>SKT A</label>
+        <label><input type="checkbox" id="tp_sktb_${idx}" ${p.sktb ? 'checked' : ''}>SKT B/K</label>
+      </div>
+    `).join('');
+    document.getElementById('team-modal').style.display = 'block';
+  }
+
+  function closeTeamModal() {
+    document.getElementById('team-modal').style.display = 'none';
+  }
+
+  function saveTeamPresets() {
+    const updated = [];
+    for (let idx = 0; idx < 4; idx++) {
+      updated.push({
+        name: document.getElementById(`tp_name_${idx}`).value.trim(),
+        as1: document.getElementById(`tp_as1_${idx}`).checked,
+        as2: document.getElementById(`tp_as2_${idx}`).checked,
+        skta: document.getElementById(`tp_skta_${idx}`).checked,
+        sktb: document.getElementById(`tp_sktb_${idx}`).checked
+      });
+    }
+    setTeamPresets(updated);
+    refreshTeamDropdowns();
+    closeTeamModal();
   }
 
   // Set default date
@@ -669,9 +917,7 @@
               placeName = [road, city].filter(Boolean).join(', ');
             }
           }
-        } catch (e) {
-          // Offline fallback: use coordinates
-        }
+        } catch (e) {}
 
         if (target === 'ort_datum') {
           const today = formatTodayGerman();
@@ -879,6 +1125,7 @@
         else el.value = data[key];
       }
     });
+    refreshTeamDropdowns();
     setMode(data.modus || 'einzel');
     const list = document.getElementById('outliers-list');
     list.innerHTML = '';
@@ -992,6 +1239,7 @@
       if (el.type === 'checkbox') el.checked = false;
       else if (el.id !== 'modus-field') el.value = '';
     });
+    refreshTeamDropdowns();
     document.getElementById('datum-field').valueAsDate = new Date();
     document.getElementById('folgetag-banner').style.display = 'none';
     setMode('einzel');
@@ -1126,6 +1374,7 @@
     }, 250);
   }
 
+  refreshTeamDropdowns();
   updateCount();
 </script>
 </body>
