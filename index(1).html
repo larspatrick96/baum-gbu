@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Baum-GBU">
+<title>SVLFG Baumsicherheitsbeurteilung &amp; Sammel-GBU</title>
+<style>
+  :root {
+    --primary: #1b4332;
+    --primary-light: #2d6a4f;
+    --bg: #f3f6f4;
+    --card: #ffffff;
+    --border: #cbd5e1;
+    --text: #1e293b;
+    --muted: #64748b;
+    --accent: #d8f3dc;
+    --danger: #b91c1c;
+    --info-bg: #e0f2fe;
+    --info-text: #0369a1;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.4;
+    padding-bottom: 90px;
+  }
+  header {
+    background: var(--primary);
+    color: #fff;
+    padding: 16px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+  }
+  header h1 { margin: 0; font-size: 1.15rem; }
+  header p { margin: 2px 0 0; font-size: 0.8rem; opacity: 0.85; }
+  .header-btns { display: flex; gap: 8px; }
+  .btn {
+    border: none;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn-light { background: rgba(255,255,255,0.18); color: #fff; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-outline { background: #fff; border: 1.5px solid var(--primary); color: var(--primary); }
+  .btn-info { background: var(--info-bg); border: 1.5px solid #7dd3fc; color: var(--info-text); }
+  .btn-danger { background: #fee2e2; color: var(--danger); }
+  .container { max-width: 920px; margin: 16px auto; padding: 0 14px; }
+  .banner-folgetag {
+    display: none;
+    background: var(--info-bg);
+    border: 1.5px solid #7dd3fc;
+    color: var(--info-text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 12px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    border: 1px solid #e2e8f0;
+  }
+  .card h2 {
+    margin: 0 0 14px;
+    font-size: 1.05rem;
+    color: var(--primary);
+    border-bottom: 2px solid var(--accent);
+    padding-bottom: 6px;
+  }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  label.field-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+  input[type="text"], input[type="date"], textarea, select {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    font-size: 0.95rem;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--primary-light); }
+  .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    cursor: pointer;
+    font-size: 0.92rem;
+    user-select: none;
+  }
+  .check-item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--primary);
+    flex-shrink: 0;
+  }
+  .mode-switch { display: flex; gap: 10px; margin-bottom: 14px; }
+  .mode-btn {
+    flex: 1;
+    padding: 12px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: #f8fafc;
+    font-weight: 700;
+    font-size: 0.95rem;
+    cursor: pointer;
+    text-align: center;
+  }
+  .mode-btn.active {
+    border-color: var(--primary);
+    background: var(--accent);
+    color: var(--primary);
+  }
+  table.pers-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  table.pers-table th, table.pers-table td { border: 1px solid #e2e8f0; padding: 6px; text-align: center; }
+  table.pers-table th { background: #f1f5f9; color: var(--primary); }
+  table.pers-table td:first-child { text-align: left; width: 34%; }
+  .outlier-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 1fr auto;
+    gap: 8px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  @media (max-width: 640px) {
+    .outlier-row { grid-template-columns: 1fr; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+  }
+  canvas#sig-pad {
+    width: 100%;
+    height: 150px;
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    background: #fafafa;
+    touch-action: none;
+    display: block;
+  }
+  .bottom-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: #fff;
+    border-top: 1px solid #cbd5e1;
+    padding: 10px 16px;
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    z-index: 100;
+    flex-wrap: wrap;
+  }
+  /* Modal for Archive */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    z-index: 200;
+    padding: 20px;
+    overflow-y: auto;
+  }
+  .modal-box {
+    background: #fff;
+    max-width: 720px;
+    margin: 30px auto;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .archive-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  @media print {
+    header, .bottom-bar, .no-print { display: none !important; }
+    body { background: #fff; padding: 0; font-size: 11pt; }
+    .container { max-width: 100%; margin: 0; padding: 0; }
+    .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; margin-bottom: 10px; padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Baumsicherheitsbeurteilung (SVLFG)</h1>
+    <p>Einsatzbezogene Gefährdungsermittlung &amp; Sammel-GBU</p>
+  </div>
+  <div class="header-btns">
+    <button class="btn btn-light" onclick="openArchive()">Archiv (<span id="arch-count">0</span>)</button>
+    <button class="btn btn-light" onclick="resetForm()">Neu</button>
+  </div>
+</header>
+
+<div class="container" id="form-root">
+
+  <div class="banner-folgetag" id="folgetag-banner">
+    Folgetag-Modus aktiv: Baumdaten wurden übernommen. Bitte kurz Witterung, Absperrung, PSA &amp; Personal für heute prüfen und unten unterschreiben.
+  </div>
+
+  <!-- 1. Einsatzdaten -->
+  <div class="card">
+    <h2>1. Einsatzdaten &amp; Arbeitsverfahren</h2>
+    <div class="check-grid" style="margin-bottom:12px;">
+      <label class="check-item"><input type="checkbox" data-field="verf_skt"> Seilklettertechnik (SKT)</label>
+      <label class="check-item"><input type="checkbox" data-field="verf_wab"> Hubarbeitsbühne (WAB)</label>
+      <label class="check-item"><input type="checkbox" data-field="verf_kran"> Kran-Einsatz</label>
+      <label class="check-item"><input type="checkbox" data-field="verf_boden"> Bodenarbeit / Fällung</label>
+    </div>
+    <div class="grid-3">
+      <div>
+        <label class="field-label">Einsatzort / Baustelle</label>
+        <input type="text" data-field="einsatzort" placeholder="Straße, Ort / Objekt">
+      </div>
+      <div>
+        <label class="field-label">Datum</label>
+        <input type="date" data-field="datum" id="datum-field">
+      </div>
+      <div>
+        <label class="field-label">Dauer (von – bis)</label>
+        <input type="text" data-field="dauer" placeholder="z. B. 07:30 – 16:00">
+      </div>
+    </div>
+    <div class="grid-2" style="margin-top:10px;">
+      <div>
+        <label class="field-label">Aufsichtsführende Person</label>
+        <input type="text" data-field="aufsicht" placeholder="Name">
+      </div>
+      <div>
+        <label class="field-label">Rettungspunkt / genaue Zufahrt</label>
+        <input type="text" data-field="rettungspunkt" placeholder="Zufahrt, Hausnummer, GPS/RP">
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Personal -->
+  <div class="card">
+    <h2>2. Personal, Qualifikation &amp; Unterweisung</h2>
+    <div style="overflow-x:auto;">
+      <table class="pers-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>AS I</th>
+            <th>AS II</th>
+            <th>SKT A</th>
+            <th>SKT B/K</th>
+            <th>Boden</th>
+            <th>Fit</th>
+          </tr>
+        </thead>
+        <tbody id="pers-body"></tbody>
+      </table>
+    </div>
+    <div class="check-grid" style="margin-top:12px;">
+      <label class="check-item"><input type="checkbox" data-field="team_bespr"> Arbeitsauftrag besprochen</label>
+      <label class="check-item"><input type="checkbox" data-field="team_einget"> Personal eingeteilt</label>
+      <label class="check-item"><input type="checkbox" data-field="team_komm"> Kommunikation abgesprochen</label>
+    </div>
+  </div>
+
+  <!-- 3. Durchzuführende Arbeiten -->
+  <div class="card">
+    <h2>3. Durchzuführende Arbeiten</h2>
+    <div class="check-grid">
+      <label class="check-item"><input type="checkbox" data-field="arb_pflege"> Kronenpflege</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_totholz"> Totholzentnahme</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_einkuerz"> Kroneneinkürzung</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_sicherung"> Kronensicherung</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_faellung"> Fällung (bodenständig)</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_abseil"> Fällung mit Abseiltechnik</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_kran"> Fällung mit Kran</label>
+    </div>
+    <div style="margin-top:10px;">
+      <label class="field-label">Sonstige Arbeiten</label>
+      <input type="text" data-field="arb_sonst" placeholder="Optional">
+    </div>
+  </div>
+
+  <!-- 4. Ausrüstung & Ort -->
+  <div class="card">
+    <h2>4. Ausrüstung, Einsatzort &amp; Rettungskette</h2>
+    <div class="check-grid">
+      <label class="check-item"><input type="checkbox" data-field="aus_psa"> PSA vollständig &amp; geprüft</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_2skt"> Zwei Kletterausrüstungen vor Ort</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_abseil"> Abseilausrüstung geprüft</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_rettung"> Rettungsmaterial / -seil bereit</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_masch"> Maschinen &amp; Sägen geprüft</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_eh"> Erste-Hilfe-Material vor Ort</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_absperr"> Verkehrssicherung / Absperrung</label>
+      <label class="check-item"><input type="checkbox" data-field="ort_wetter"> Witterung geeignet (Wind/Nässe)</label>
+      <label class="check-item"><input type="checkbox" data-field="ort_strom"> Stromleitungen beachtet</label>
+      <label class="check-item"><input type="checkbox" data-field="ort_fall"> Fallbereich frei</label>
+      <label class="check-item"><input type="checkbox" data-field="ort_notruf"> Notruf möglich &amp; Ruf-/Sichtkontakt</label>
+    </div>
+  </div>
+
+  <!-- 5. Baumbezogene Gefahren -->
+  <div class="card">
+    <h2>5. Baumbezogene Gefahren (Einzelbaum oder Sammel-GBU)</h2>
+    <div class="mode-switch no-print">
+      <button type="button" class="mode-btn active" id="btn-einzel" onclick="setMode('einzel')">Einzelbaum</button>
+      <button type="button" class="mode-btn" id="btn-sammel" onclick="setMode('sammel')">Sammel-GBU (Allee / Park)</button>
+    </div>
+    <input type="hidden" data-field="modus" id="modus-field" value="einzel">
+
+    <div class="grid-3" style="margin-bottom:12px;">
+      <div>
+        <label class="field-label" id="lbl-baumart">Baumart(en)</label>
+        <input type="text" data-field="baumart" placeholder="z. B. Eiche oder 20x Linde">
+      </div>
+      <div>
+        <label class="field-label">Baumhöhe (ca. m)</label>
+        <input type="text" data-field="baumhoehe" placeholder="z. B. 18 m">
+      </div>
+      <div>
+        <label class="field-label">Stammdurchmesser (ca. cm)</label>
+        <input type="text" data-field="bhd" placeholder="z. B. 60 cm">
+      </div>
+    </div>
+
+    <label class="field-label">Wuchsform / Stand</label>
+    <div class="check-grid" style="margin-bottom:12px;">
+      <label class="check-item"><input type="checkbox" data-field="w_normal"> Normalbaum</label>
+      <label class="check-item"><input type="checkbox" data-field="w_vor"> Vorhänger</label>
+      <label class="check-item"><input type="checkbox" data-field="w_rueck"> Rückhänger</label>
+      <label class="check-item"><input type="checkbox" data-field="w_seit"> Seithänger</label>
+      <label class="check-item"><input type="checkbox" data-field="w_kipp"> Angekippt</label>
+    </div>
+
+    <label class="field-label">Baumumfeld &amp; Stammfuß / Stamm</label>
+    <div class="check-grid" style="margin-bottom:12px;">
+      <label class="check-item"><input type="checkbox" data-field="u_bodenriss"> Bodenrisse</label>
+      <label class="check-item"><input type="checkbox" data-field="u_wurzel"> Wurzelverletzung</label>
+      <label class="check-item"><input type="checkbox" data-field="s_defekt"> Risse / Wülste / Beulen</label>
+      <label class="check-item"><input type="checkbox" data-field="s_pilz"> Pilzfruchtkörper</label>
+      <label class="check-item"><input type="checkbox" data-field="s_faul"> Faulstellen / Höhlungen</label>
+      <label class="check-item"><input type="checkbox" data-field="s_rinde"> Abgestorbene Rinde</label>
+    </div>
+
+    <label class="field-label">Baumkrone</label>
+    <div class="check-grid" style="margin-bottom:14px;">
+      <label class="check-item"><input type="checkbox" data-field="k_vital"> Vitalität eingeschränkt</label>
+      <label class="check-item"><input type="checkbox" data-field="k_totholz"> Totholz</label>
+      <label class="check-item"><input type="checkbox" data-field="k_zwiesel"> Druckzwiesel</label>
+      <label class="check-item"><input type="checkbox" data-field="k_ausbruch"> Ausbrüche / Sturmschaden</label>
+      <label class="check-item"><input type="checkbox" data-field="k_insekt"> Insektennester (EPS etc.)</label>
+      <label class="check-item"><input type="checkbox" data-field="k_kapp"> Kappung / alte Sicherung</label>
+    </div>
+
+    <!-- Ausreißer-Liste für Sammel-GBU -->
+    <div id="outlier-box" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <strong style="font-size:0.9rem; color:var(--primary);">Auffällige Einzelbäume / Ausreißer dokumentieren</strong>
+        <button type="button" class="btn btn-outline no-print" style="padding:6px 10px; font-size:0.82rem;" onclick="addOutlier()">+ Baum hinzufügen</button>
+      </div>
+      <div id="outliers-list"></div>
+    </div>
+
+    <div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+        <label class="field-label" style="margin:0;">Allgemeine Bemerkungen / Besonderheiten</label>
+        <button type="button" class="btn btn-info no-print" style="padding:5px 10px; font-size:0.78rem;" onclick="insertFolgetagText()">+ Folgetag-Vermerk einfügen</button>
+      </div>
+      <textarea rows="3" id="bemerkungen-field" data-field="bemerkungen" placeholder="z. B. Alle 20 Bäume der Allee gesichtet; Ausnahmen siehe oben."></textarea>
+    </div>
+  </div>
+
+  <!-- 6. Freigabe & Unterschrift -->
+  <div class="card">
+    <h2>6. Freigabe &amp; Unterschrift</h2>
+    <div class="check-grid" style="margin-bottom:12px;">
+      <label class="check-item"><input type="checkbox" data-field="freigabe_ja"> <strong>JA – Arbeiten können sicher durchgeführt werden</strong></label>
+      <label class="check-item"><input type="checkbox" data-field="freigabe_nein"> NEIN – Arbeiten stoppen / eingehende Untersuchung</label>
+    </div>
+    <div class="grid-2" style="margin-bottom:12px;">
+      <div>
+        <label class="field-label">Ort, Datum</label>
+        <input type="text" data-field="ort_datum" placeholder="Ort, Datum">
+      </div>
+      <div>
+        <label class="field-label">Name des Verantwortlichen</label>
+        <input type="text" data-field="verantwortlicher" placeholder="Vor- und Nachname">
+      </div>
+    </div>
+    <label class="field-label">Unterschrift (mit Finger oder Stift zeichnen)</label>
+    <canvas id="sig-pad" width="700" height="150"></canvas>
+    <div class="no-print" style="margin-top:8px; text-align:right;">
+      <button type="button" class="btn btn-danger" style="padding:6px 12px; font-size:0.82rem;" onclick="clearSig()">Unterschrift löschen</button>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-bar no-print">
+  <button class="btn btn-primary" onclick="saveToArchive()">Im Tablet speichern</button>
+  <button class="btn btn-outline" onclick="window.print()">Als PDF drucken / sichern</button>
+</div>
+
+<!-- Archiv Modal -->
+<div class="modal-backdrop" id="archive-modal">
+  <div class="modal-box">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <h2 style="margin:0; color:var(--primary);">Gespeicherte GBUs</h2>
+      <button class="btn btn-outline" onclick="closeArchive()">Schließen</button>
+    </div>
+    <p style="font-size:0.82rem; color:#64748b; margin-top:0;">Tipp für mehrtägige Baustellen: Klicken Sie beim Eintrag von Tag 1 auf <strong>„Folgetag“</strong> – Datum und Vermerk werden automatisch für heute gesetzt.</p>
+    <div id="archive-list"></div>
+  </div>
+</div>
+
+<script>
+  const STORAGE_KEY = 'svlfg_baum_gbu_v1';
+  const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
+
+  // Init Personal Rows
+  const persBody = document.getElementById('pers-body');
+  for (let i = 1; i <= 4; i++) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="text" data-field="p_name_${i}" placeholder="Name ${i}" style="padding:6px;"></td>
+      <td><input type="checkbox" data-field="p_as1_${i}"></td>
+      <td><input type="checkbox" data-field="p_as2_${i}"></td>
+      <td><input type="checkbox" data-field="p_skta_${i}"></td>
+      <td><input type="checkbox" data-field="p_sktb_${i}"></td>
+      <td><input type="checkbox" data-field="p_bod_${i}"></td>
+      <td><input type="checkbox" data-field="p_fit_${i}"></td>
+    `;
+    persBody.appendChild(tr);
+  }
+
+  // Set default date
+  document.getElementById('datum-field').valueAsDate = new Date();
+
+  // Mode toggle
+  function setMode(mode) {
+    document.getElementById('modus-field').value = mode;
+    document.getElementById('btn-einzel').classList.toggle('active', mode === 'einzel');
+    document.getElementById('btn-sammel').classList.toggle('active', mode === 'sammel');
+    document.getElementById('lbl-baumart').textContent = mode === 'sammel'
+      ? 'Baumart(en) & Anzahl (z. B. 25x Linde Allee)'
+      : 'Baumart';
+  }
+
+  // Folgetag text helper
+  function insertFolgetagText() {
+    const field = document.getElementById('bemerkungen-field');
+    if (!field.value.includes('Folgetag (Mehrtagesbaustelle)')) {
+      field.value = field.value.trim() ? (FOLGETAG_NOTE + '\n' + field.value.trim()) : FOLGETAG_NOTE;
+    }
+    document.getElementById('folgetag-banner').style.display = 'block';
+  }
+
+  // Outliers
+  function addOutlier(nr = '', schaden = '', massnahme = '') {
+    const list = document.getElementById('outliers-list');
+    const row = document.createElement('div');
+    row.className = 'outlier-row';
+    row.innerHTML = `
+      <input type="text" class="out-nr" placeholder="Baum-Nr." value="${nr}">
+      <input type="text" class="out-schaden" placeholder="Schaden (z. B. Pilz, Riss)" value="${schaden}">
+      <input type="text" class="out-mass" placeholder="Maßnahme (z. B. nur WAB)" value="${massnahme}">
+      <button type="button" class="btn btn-danger no-print" style="padding:8px 10px;" onclick="this.parentElement.remove()">✕</button>
+    `;
+    list.appendChild(row);
+  }
+  addOutlier();
+
+  // Signature Canvas
+  const canvas = document.getElementById('sig-pad');
+  const ctx = canvas.getContext('2d');
+  let drawing = false;
+
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * (canvas.width / rect.width),
+      y: (clientY - rect.top) * (canvas.height / rect.height)
+    };
+  }
+  function startDraw(e) {
+    drawing = true;
+    const p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    e.preventDefault();
+  }
+  function draw(e) {
+    if (!drawing) return;
+    const p = getPos(e);
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#111';
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    e.preventDefault();
+  }
+  function endDraw() { drawing = false; }
+
+  canvas.addEventListener('mousedown', startDraw);
+  canvas.addEventListener('mousemove', draw);
+  window.addEventListener('mouseup', endDraw);
+  canvas.addEventListener('touchstart', startDraw, { passive: false });
+  canvas.addEventListener('touchmove', draw, { passive: false });
+  canvas.addEventListener('touchend', endDraw);
+
+  function clearSig() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Storage helpers
+  function getArchive() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'); }
+    catch (e) { return []; }
+  }
+  function setArchive(arr) {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
+    catch (e) { alert('Speichern im Browser blockiert.'); }
+    updateCount();
+  }
+  function updateCount() {
+    document.getElementById('arch-count').textContent = getArchive().length;
+  }
+
+  function collectData() {
+    const data = {};
+    document.querySelectorAll('[data-field]').forEach(el => {
+      const key = el.getAttribute('data-field');
+      data[key] = el.type === 'checkbox' ? el.checked : el.value;
+    });
+    data.outliers = Array.from(document.querySelectorAll('.outlier-row')).map(r => ({
+      nr: r.querySelector('.out-nr').value,
+      schaden: r.querySelector('.out-schaden').value,
+      mass: r.querySelector('.out-mass').value
+    }));
+    data.sig = canvas.toDataURL();
+    data.id = Date.now();
+    return data;
+  }
+
+  function loadData(data, modeType = 'open') {
+    document.querySelectorAll('[data-field]').forEach(el => {
+      const key = el.getAttribute('data-field');
+      if (key in data) {
+        if (el.type === 'checkbox') el.checked = !!data[key];
+        else el.value = data[key];
+      }
+    });
+    setMode(data.modus || 'einzel');
+    const list = document.getElementById('outliers-list');
+    list.innerHTML = '';
+    if (data.outliers && data.outliers.length) {
+      data.outliers.forEach(o => addOutlier(o.nr, o.schaden, o.mass));
+    } else {
+      addOutlier();
+    }
+    clearSig();
+    document.getElementById('folgetag-banner').style.display = 'none';
+
+    if (modeType === 'folgetag') {
+      document.getElementById('datum-field').valueAsDate = new Date();
+      insertFolgetagText();
+    } else if (data.sig) {
+      const img = new Image();
+      img.onload = () => ctx.drawImage(img, 0, 0);
+      img.src = data.sig;
+    }
+    closeArchive();
+  }
+
+  function saveToArchive() {
+    const data = collectData();
+    const list = getArchive();
+    list.unshift(data);
+    setArchive(list);
+    alert('GBU wurde lokal auf dem Tablet gespeichert!');
+  }
+
+  function openArchive() {
+    const list = getArchive();
+    const container = document.getElementById('archive-list');
+    if (!list.length) {
+      container.innerHTML = '<p style="color:#64748b;">Noch keine gespeicherten GBUs vorhanden.</p>';
+    } else {
+      container.innerHTML = list.map((item, idx) => `
+        <div class="archive-item">
+          <div>
+            <strong>${item.einsatzort || 'Ohne Einsatzort'}</strong><br>
+            <small style="color:#64748b;">Datum: ${item.datum || '-'} | ${item.baumart || '-'}</small>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'open')">Öffnen</button>
+            <button class="btn btn-info" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'folgetag')">Folgetag</button>
+            <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="deleteByIndex(${idx})">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    document.getElementById('archive-modal').style.display = 'block';
+  }
+
+  function closeArchive() {
+    document.getElementById('archive-modal').style.display = 'none';
+  }
+
+  function loadByIndex(idx, modeType) {
+    const list = getArchive();
+    if (list[idx]) loadData(list[idx], modeType);
+  }
+
+  function deleteByIndex(idx) {
+    const list = getArchive();
+    list.splice(idx, 1);
+    setArchive(list);
+    openArchive();
+  }
+
+  function resetForm() {
+    if (!confirm('Neues leeres Formular starten?')) return;
+    document.querySelectorAll('[data-field]').forEach(el => {
+      if (el.type === 'checkbox') el.checked = false;
+      else if (el.id !== 'modus-field') el.value = '';
+    });
+    document.getElementById('datum-field').valueAsDate = new Date();
+    document.getElementById('folgetag-banner').style.display = 'none';
+    setMode('einzel');
+    document.getElementById('outliers-list').innerHTML = '';
+    addOutlier();
+    clearSig();
+  }
+
+  updateCount();
+</script>
+</body>
+</html>
