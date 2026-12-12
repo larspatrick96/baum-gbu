@@ -140,7 +140,7 @@
   table.pers-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   table.pers-table th, table.pers-table td { border: 1px solid #e2e8f0; padding: 6px; text-align: center; }
   table.pers-table th { background: #f1f5f9; color: var(--primary); }
-  table.pers-table td:first-child { text-align: left; width: 34%; }
+  table.pers-table td:first-child { text-align: left; width: 45%; }
   .outlier-row {
     display: grid;
     grid-template-columns: 110px 1fr 1fr auto;
@@ -150,6 +150,43 @@
   }
   @media (max-width: 640px) {
     .outlier-row { grid-template-columns: 1fr; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; }
+  }
+  /* Photo Grid */
+  .photo-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .photo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+  }
+  .photo-card {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .photo-card img {
+    width: 100%;
+    height: 170px;
+    object-fit: cover;
+    display: block;
+    background: #e2e8f0;
+  }
+  .photo-card-body {
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .photo-card-body input {
+    padding: 6px 8px;
+    font-size: 0.85rem;
   }
   canvas#sig-pad {
     width: 100%;
@@ -179,18 +216,29 @@
     inset: 0;
     background: rgba(0,0,0,0.5);
     z-index: 200;
-    padding: 20px;
+    padding: 16px;
     overflow-y: auto;
   }
   .modal-box {
     background: #fff;
-    max-width: 720px;
-    margin: 30px auto;
+    max-width: 760px;
+    margin: 20px auto;
     border-radius: 12px;
     padding: 20px;
   }
+  .archive-toolbar {
+    background: #f1f5f9;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
   .archive-item {
-    border: 1px solid #e2e8f0;
+    border: 1.5px solid #e2e8f0;
     border-radius: 8px;
     padding: 12px;
     margin-bottom: 10px;
@@ -200,11 +248,88 @@
     gap: 10px;
     flex-wrap: wrap;
   }
+  .archive-item.selected {
+    border-color: var(--primary);
+    background: #f0fdf4;
+  }
+  .archive-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .archive-left input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--primary);
+    cursor: pointer;
+  }
+
+  /* Batch Print Container (hidden on screen, shown on print when active) */
+  #batch-print-container { display: none; }
+  .batch-doc {
+    border: 1.5px solid #333;
+    border-radius: 8px;
+    padding: 14px;
+    margin-bottom: 18px;
+    page-break-after: always;
+    break-after: page;
+  }
+  .batch-doc:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+  .batch-header {
+    background: #1b4332;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .batch-sec {
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 8px;
+    font-size: 9.5pt;
+  }
+  .batch-sec h4 {
+    margin: 0 0 5px;
+    color: #1b4332;
+    font-size: 10pt;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 2px;
+  }
+  .batch-photos {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 6px;
+  }
+  .batch-photo-box {
+    border: 1px solid #ccc;
+    padding: 4px;
+    text-align: center;
+    font-size: 8.5pt;
+  }
+  .batch-photo-box img {
+    width: 100%;
+    height: 110px;
+    object-fit: cover;
+  }
+
   @media print {
-    header, .bottom-bar, .no-print { display: none !important; }
-    body { background: #fff; padding: 0; font-size: 11pt; }
+    header, .bottom-bar, .no-print, .modal-backdrop { display: none !important; }
+    body { background: #fff; padding: 0; font-size: 10.5pt; }
     .container { max-width: 100%; margin: 0; padding: 0; }
     .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; margin-bottom: 10px; padding: 12px; }
+    .photo-card { break-inside: avoid; border: 1px solid #999; }
+    .photo-card img { height: 150px; }
+
+    body.batch-printing #form-root { display: none !important; }
+    body.batch-printing #batch-print-container { display: block !important; }
   }
 </style>
 </head>
@@ -233,8 +358,7 @@
     <div class="check-grid" style="margin-bottom:12px;">
       <label class="check-item"><input type="checkbox" data-field="verf_skt"> Seilklettertechnik (SKT)</label>
       <label class="check-item"><input type="checkbox" data-field="verf_wab"> Hubarbeitsbühne (WAB)</label>
-      <label class="check-item"><input type="checkbox" data-field="verf_kran"> Kran-Einsatz</label>
-      <label class="check-item"><input type="checkbox" data-field="verf_boden"> Bodenarbeit / Fällung</label>
+      <label class="check-item"><input type="checkbox" data-field="verf_kran"> Einsatz von Kranen</label>
     </div>
     <div class="grid-3">
       <div>
@@ -270,12 +394,10 @@
         <thead>
           <tr>
             <th>Name</th>
-            <th>AS I</th>
-            <th>AS II</th>
+            <th>AS-Baum I</th>
+            <th>AS-Baum II</th>
             <th>SKT A</th>
-            <th>SKT B/K</th>
-            <th>Boden</th>
-            <th>Fit</th>
+            <th>SKT B / K</th>
           </tr>
         </thead>
         <tbody id="pers-body"></tbody>
@@ -285,6 +407,8 @@
       <label class="check-item"><input type="checkbox" data-field="team_bespr"> Arbeitsauftrag besprochen</label>
       <label class="check-item"><input type="checkbox" data-field="team_einget"> Personal eingeteilt</label>
       <label class="check-item"><input type="checkbox" data-field="team_komm"> Kommunikation abgesprochen</label>
+      <label class="check-item"><input type="checkbox" data-field="team_boden"> Bodenperson / Sicherungsposten</label>
+      <label class="check-item"><input type="checkbox" data-field="team_eignung"> Gesundheitliche Eignung &amp; Erfahrung</label>
     </div>
   </div>
 
@@ -295,8 +419,8 @@
       <label class="check-item"><input type="checkbox" data-field="arb_pflege"> Kronenpflege</label>
       <label class="check-item"><input type="checkbox" data-field="arb_totholz"> Totholzentnahme</label>
       <label class="check-item"><input type="checkbox" data-field="arb_einkuerz"> Kroneneinkürzung</label>
-      <label class="check-item"><input type="checkbox" data-field="arb_sicherung"> Kronensicherung</label>
-      <label class="check-item"><input type="checkbox" data-field="arb_faellung"> Fällung (bodenständig)</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_sicherung"> Kronensicherung / -sicherungsschnitt</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_faellung"> Fällung</label>
       <label class="check-item"><input type="checkbox" data-field="arb_abseil"> Fällung mit Abseiltechnik</label>
       <label class="check-item"><input type="checkbox" data-field="arb_kran"> Fällung mit Kran</label>
     </div>
@@ -395,9 +519,24 @@
     </div>
   </div>
 
-  <!-- 6. Freigabe & Unterschrift -->
+  <!-- 6. Fotodokumentation -->
+  <div class="card" id="photo-section">
+    <h2>6. Fotodokumentation (Schäden, Baumansprache, Baustelle)</h2>
+    <div class="photo-actions no-print">
+      <button type="button" class="btn btn-primary" onclick="document.getElementById('cam-input').click()">Foto aufnehmen (Kamera)</button>
+      <button type="button" class="btn btn-outline" onclick="document.getElementById('gal-input').click()">Aus Galerie wählen</button>
+      <input type="file" id="cam-input" accept="image/*" capture="environment" style="display:none" onchange="handlePhotos(this.files)">
+      <input type="file" id="gal-input" accept="image/*" multiple style="display:none" onchange="handlePhotos(this.files)">
+    </div>
+    <p id="photo-hint" style="font-size:0.82rem; color:var(--muted); margin:0 0 10px;">
+      Fotos werden automatisch komprimiert, damit sie lokal im Tablet gespeichert und im PDF mitgedruckt werden können.
+    </p>
+    <div class="photo-grid" id="photo-grid"></div>
+  </div>
+
+  <!-- 7. Freigabe & Unterschrift -->
   <div class="card">
-    <h2>6. Freigabe &amp; Unterschrift</h2>
+    <h2>7. Freigabe &amp; Unterschrift</h2>
     <div class="check-grid" style="margin-bottom:12px;">
       <label class="check-item"><input type="checkbox" data-field="freigabe_ja"> <strong>JA – Arbeiten können sicher durchgeführt werden</strong></label>
       <label class="check-item"><input type="checkbox" data-field="freigabe_nein"> NEIN – Arbeiten stoppen / eingehende Untersuchung</label>
@@ -421,9 +560,12 @@
 
 </div>
 
+<!-- Container für Sammel-PDF-Druck -->
+<div id="batch-print-container"></div>
+
 <div class="bottom-bar no-print">
   <button class="btn btn-primary" onclick="saveToArchive()">Im Tablet speichern</button>
-  <button class="btn btn-outline" onclick="window.print()">Als PDF drucken / sichern</button>
+  <button class="btn btn-outline" onclick="printSingle()">Als PDF drucken / sichern</button>
 </div>
 
 <!-- Archiv Modal -->
@@ -433,7 +575,16 @@
       <h2 style="margin:0; color:var(--primary);">Gespeicherte GBUs</h2>
       <button class="btn btn-outline" onclick="closeArchive()">Schließen</button>
     </div>
-    <p style="font-size:0.82rem; color:#64748b; margin-top:0;">Tipp für mehrtägige Baustellen: Klicken Sie beim Eintrag von Tag 1 auf <strong>„Folgetag“</strong> – Datum und Vermerk werden automatisch für heute gesetzt.</p>
+    <p style="font-size:0.82rem; color:#64748b; margin-top:0;">
+      <strong>Mehrtagesbaustelle:</strong> Haken Sie links alle Tage einer Baustelle an und klicken Sie auf <strong>„Ausgewählte als Sammel-PDF“</strong>, um alle Tage in einer einzigen PDF-Datei zu sichern.
+    </p>
+    <div class="archive-toolbar" id="archive-toolbar" style="display:none;">
+      <span style="font-size:0.88rem; font-weight:600; color:var(--primary);" id="sel-info">0 ausgewählt</span>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn btn-outline" style="padding:7px 11px; font-size:0.82rem;" onclick="toggleSelectAll()">Alle an-/abwählen</button>
+        <button class="btn btn-primary" style="padding:7px 12px; font-size:0.85rem;" onclick="printSelectedBatch()">Ausgewählte als Sammel-PDF</button>
+      </div>
+    </div>
     <div id="archive-list"></div>
   </div>
 </div>
@@ -441,8 +592,10 @@
 <script>
   const STORAGE_KEY = 'svlfg_baum_gbu_v1';
   const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
+  let currentPhotos = [];
+  let selectedIndices = new Set();
 
-  // Init Personal Rows
+  // Init Personal Rows (nur originale SVLFG-Qualifikationen: AS-Baum I, AS-Baum II, SKT A, SKT B/K)
   const persBody = document.getElementById('pers-body');
   for (let i = 1; i <= 4; i++) {
     const tr = document.createElement('tr');
@@ -452,8 +605,6 @@
       <td><input type="checkbox" data-field="p_as2_${i}"></td>
       <td><input type="checkbox" data-field="p_skta_${i}"></td>
       <td><input type="checkbox" data-field="p_sktb_${i}"></td>
-      <td><input type="checkbox" data-field="p_bod_${i}"></td>
-      <td><input type="checkbox" data-field="p_fit_${i}"></td>
     `;
     persBody.appendChild(tr);
   }
@@ -494,6 +645,65 @@
     list.appendChild(row);
   }
   addOutlier();
+
+  // Photo handling & compression
+  function handlePhotos(fileList) {
+    if (!fileList || !fileList.length) return;
+    Array.from(fileList).forEach(file => {
+      if (!file.type.startsWith('image/')) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const maxDim = 900;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w > h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w;
+          c.height = h;
+          const cx = c.getContext('2d');
+          cx.drawImage(img, 0, 0, w, h);
+          const dataUrl = c.toDataURL('image/jpeg', 0.68);
+          currentPhotos.push({ src: dataUrl, caption: '' });
+          renderPhotos();
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    document.getElementById('cam-input').value = '';
+    document.getElementById('gal-input').value = '';
+  }
+
+  function renderPhotos() {
+    const grid = document.getElementById('photo-grid');
+    if (!currentPhotos.length) {
+      grid.innerHTML = '';
+      return;
+    }
+    grid.innerHTML = currentPhotos.map((p, idx) => `
+      <div class="photo-card">
+        <img src="${p.src}" alt="Foto ${idx + 1}">
+        <div class="photo-card-body">
+          <input type="text" placeholder="Beschreibung (z. B. Pilz Baum 7)" value="${(p.caption || '').replace(/"/g, '&quot;')}" oninput="updateCaption(${idx}, this.value)">
+          <button type="button" class="btn btn-danger no-print" style="padding:5px 8px; font-size:0.78rem; justify-content:center;" onclick="removePhoto(${idx})">Foto entfernen</button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function updateCaption(idx, val) {
+    if (currentPhotos[idx]) currentPhotos[idx].caption = val;
+  }
+
+  function removePhoto(idx) {
+    currentPhotos.splice(idx, 1);
+    renderPhotos();
+  }
 
   // Signature Canvas
   const canvas = document.getElementById('sig-pad');
@@ -545,9 +755,14 @@
     catch (e) { return []; }
   }
   function setArchive(arr) {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); }
-    catch (e) { alert('Speichern im Browser blockiert.'); }
-    updateCount();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+      updateCount();
+      return true;
+    } catch (e) {
+      alert('Speicherplatz im Tablet-Browser ist voll (zu viele Fotos im Archiv). Bitte ältere Einträge löschen oder direkt als PDF sichern!');
+      return false;
+    }
   }
   function updateCount() {
     document.getElementById('arch-count').textContent = getArchive().length;
@@ -564,6 +779,7 @@
       schaden: r.querySelector('.out-schaden').value,
       mass: r.querySelector('.out-mass').value
     }));
+    data.photos = currentPhotos.map(p => ({ src: p.src, caption: p.caption }));
     data.sig = canvas.toDataURL();
     data.id = Date.now();
     return data;
@@ -585,6 +801,9 @@
     } else {
       addOutlier();
     }
+    currentPhotos = Array.isArray(data.photos) ? data.photos.map(p => ({ src: p.src, caption: p.caption || '' })) : [];
+    renderPhotos();
+
     clearSig();
     document.getElementById('folgetag-banner').style.display = 'none';
 
@@ -603,31 +822,65 @@
     const data = collectData();
     const list = getArchive();
     list.unshift(data);
-    setArchive(list);
-    alert('GBU wurde lokal auf dem Tablet gespeichert!');
+    if (setArchive(list)) {
+      alert('GBU wurde lokal auf dem Tablet gespeichert!');
+    }
   }
 
   function openArchive() {
+    selectedIndices.clear();
+    renderArchiveList();
+    document.getElementById('archive-modal').style.display = 'block';
+  }
+
+  function renderArchiveList() {
     const list = getArchive();
     const container = document.getElementById('archive-list');
+    const toolbar = document.getElementById('archive-toolbar');
     if (!list.length) {
+      toolbar.style.display = 'none';
       container.innerHTML = '<p style="color:#64748b;">Noch keine gespeicherten GBUs vorhanden.</p>';
-    } else {
-      container.innerHTML = list.map((item, idx) => `
-        <div class="archive-item">
+      return;
+    }
+    toolbar.style.display = 'flex';
+    document.getElementById('sel-info').textContent = `${selectedIndices.size} ausgewählt`;
+
+    container.innerHTML = list.map((item, idx) => {
+      const photoBadge = (item.photos && item.photos.length) ? ` | ${item.photos.length} Foto(s)` : '';
+      const checked = selectedIndices.has(idx);
+      return `
+      <div class="archive-item ${checked ? 'selected' : ''}">
+        <div class="archive-left">
+          <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectItem(${idx}, this.checked)">
           <div>
             <strong>${item.einsatzort || 'Ohne Einsatzort'}</strong><br>
-            <small style="color:#64748b;">Datum: ${item.datum || '-'} | ${item.baumart || '-'}</small>
-          </div>
-          <div style="display:flex; gap:6px; flex-wrap:wrap;">
-            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'open')">Öffnen</button>
-            <button class="btn btn-info" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'folgetag')">Folgetag</button>
-            <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="deleteByIndex(${idx})">✕</button>
+            <small style="color:#64748b;">Datum: ${item.datum || '-'} | ${item.baumart || '-'}${photoBadge}</small>
           </div>
         </div>
-      `).join('');
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'open')">Öffnen</button>
+          <button class="btn btn-info" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'folgetag')">Folgetag</button>
+          <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="deleteByIndex(${idx})">✕</button>
+        </div>
+      </div>
+    `;
+    }).join('');
+  }
+
+  function toggleSelectItem(idx, isChecked) {
+    if (isChecked) selectedIndices.add(idx);
+    else selectedIndices.delete(idx);
+    renderArchiveList();
+  }
+
+  function toggleSelectAll() {
+    const list = getArchive();
+    if (selectedIndices.size === list.length) {
+      selectedIndices.clear();
+    } else {
+      list.forEach((_, i) => selectedIndices.add(i));
     }
-    document.getElementById('archive-modal').style.display = 'block';
+    renderArchiveList();
   }
 
   function closeArchive() {
@@ -642,8 +895,9 @@
   function deleteByIndex(idx) {
     const list = getArchive();
     list.splice(idx, 1);
+    selectedIndices.clear();
     setArchive(list);
-    openArchive();
+    renderArchiveList();
   }
 
   function resetForm() {
@@ -657,7 +911,133 @@
     setMode('einzel');
     document.getElementById('outliers-list').innerHTML = '';
     addOutlier();
+    currentPhotos = [];
+    renderPhotos();
     clearSig();
+  }
+
+  // Single Print
+  function printSingle() {
+    document.body.classList.remove('batch-printing');
+    window.print();
+  }
+
+  // Batch Print (Multiple days into one PDF)
+  function printSelectedBatch() {
+    if (selectedIndices.size === 0) {
+      alert('Bitte wählen Sie mindestens einen Eintrag per Häkchen aus.');
+      return;
+    }
+    const list = getArchive();
+    const chosen = Array.from(selectedIndices)
+      .map(i => list[i])
+      .filter(Boolean)
+      .sort((a, b) => (a.datum || '').localeCompare(b.datum || ''));
+
+    const labelsMap = {
+      verf_skt: 'SKT', verf_wab: 'Hubarbeitsbühne', verf_kran: 'Einsatz von Kranen',
+      team_bespr: 'Arbeitsauftrag besprochen', team_einget: 'Personal eingeteilt',
+      team_komm: 'Kommunikation abgesprochen', team_boden: 'Bodenperson/Sicherungsposten',
+      team_eignung: 'Gesundheitl. Eignung & Erfahrung',
+      arb_pflege: 'Kronenpflege', arb_totholz: 'Totholzentnahme', arb_einkuerz: 'Kroneneinkürzung',
+      arb_sicherung: 'Kronensicherung', arb_faellung: 'Fällung', arb_abseil: 'Fällung m. Abseiltechnik', arb_kran: 'Fällung m. Kran',
+      aus_psa: 'PSA geprüft', aus_2skt: '2 Kletterausrüstungen', aus_abseil: 'Abseilausrüstung',
+      aus_rettung: 'Rettungsmaterial', aus_masch: 'Maschinen geprüft', aus_eh: 'Erste Hilfe',
+      aus_absperr: 'Verkehrssicherung', ort_wetter: 'Witterung ok', ort_strom: 'Stromleitungen beachtet',
+      ort_fall: 'Fallbereich frei', ort_notruf: 'Notruf & Sichtkontakt',
+      w_normal: 'Normalbaum', w_vor: 'Vorhänger', w_rueck: 'Rückhänger', w_seit: 'Seithänger', w_kipp: 'Angekippt',
+      u_bodenriss: 'Bodenrisse', u_wurzel: 'Wurzelverletzung', s_defekt: 'Stammrisse/Wülste',
+      s_pilz: 'Pilzfruchtkörper', s_faul: 'Faulstellen', s_rinde: 'Abgestorbene Rinde',
+      k_vital: 'Vitalität eingeschränkt', k_totholz: 'Totholz', k_zwiesel: 'Druckzwiesel',
+      k_ausbruch: 'Ausbrüche/Sturmschaden', k_insekt: 'Insektennester', k_kapp: 'Kappung/Kronensicherung'
+    };
+
+    const getCheckedText = (item, keys) => keys.filter(k => item[k]).map(k => '✓ ' + labelsMap[k]).join('  |  ') || '—';
+
+    const html = chosen.map((item, idx) => {
+      const team = [];
+      for (let i = 1; i <= 4; i++) {
+        if (item[`p_name_${i}`]) {
+          const quals = [];
+          if (item[`p_as1_${i}`]) quals.push('AS-Baum I');
+          if (item[`p_as2_${i}`]) quals.push('AS-Baum II');
+          if (item[`p_skta_${i}`]) quals.push('SKT A');
+          if (item[`p_sktb_${i}`]) quals.push('SKT B/K');
+          team.push(`${item[`p_name_${i}`]} (${quals.join(', ') || '—'})`);
+        }
+      }
+      const outliers = (item.outliers || []).filter(o => o.nr || o.schaden || o.mass);
+      const photos = item.photos || [];
+
+      return `
+        <div class="batch-doc">
+          <div class="batch-header">
+            <div>
+              <strong style="font-size:11pt;">Baumsicherheitsbeurteilung (SVLFG) – Tag ${idx + 1} von ${chosen.length}</strong><br>
+              <span style="font-size:9pt;">Einsatzort: ${item.einsatzort || '—'}</span>
+            </div>
+            <div style="text-align:right; font-size:9.5pt;">
+              <strong>Datum: ${item.datum || '—'}</strong><br>
+              Dauer: ${item.dauer || '—'}
+            </div>
+          </div>
+
+          <div class="batch-sec">
+            <h4>1. Verfahren, Personal &amp; Durchzuführende Arbeiten</h4>
+            <div><strong>Verfahren:</strong> ${getCheckedText(item, ['verf_skt','verf_wab','verf_kran'])}</div>
+            <div><strong>Aufsicht / Rettungspunkt:</strong> ${item.aufsicht || '—'} / ${item.rettungspunkt || '—'}</div>
+            <div><strong>Personal:</strong> ${team.join('; ') || '—'}</div>
+            <div><strong>Unterweisung:</strong> ${getCheckedText(item, ['team_bespr','team_einget','team_komm','team_boden','team_eignung'])}</div>
+            <div><strong>Arbeiten:</strong> ${getCheckedText(item, ['arb_pflege','arb_totholz','arb_einkuerz','arb_sicherung','arb_faellung','arb_abseil','arb_kran'])} ${item.arb_sonst ? '(' + item.arb_sonst + ')' : ''}</div>
+          </div>
+
+          <div class="batch-sec">
+            <h4>2. Ausrüstung, Einsatzort &amp; Rettungskette</h4>
+            <div>${getCheckedText(item, ['aus_psa','aus_2skt','aus_abseil','aus_rettung','aus_masch','aus_eh','aus_absperr','ort_wetter','ort_strom','ort_fall','ort_notruf'])}</div>
+          </div>
+
+          <div class="batch-sec">
+            <h4>3. Baumbezogene Gefahren (${item.modus === 'sammel' ? 'Sammel-GBU' : 'Einzelbaum'})</h4>
+            <div><strong>Baumart(en):</strong> ${item.baumart || '—'} &nbsp;|&nbsp; <strong>Höhe:</strong> ${item.baumhoehe || '—'} &nbsp;|&nbsp; <strong>BHD:</strong> ${item.bhd || '—'}</div>
+            <div><strong>Wuchs/Stand:</strong> ${getCheckedText(item, ['w_normal','w_vor','w_rueck','w_seit','w_kipp'])}</div>
+            <div><strong>Umfeld &amp; Stamm:</strong> ${getCheckedText(item, ['u_bodenriss','u_wurzel','s_defekt','s_pilz','s_faul','s_rinde'])}</div>
+            <div><strong>Krone:</strong> ${getCheckedText(item, ['k_vital','k_totholz','k_zwiesel','k_ausbruch','k_insekt','k_kapp'])}</div>
+            ${outliers.length ? `<div style="margin-top:4px;"><strong>Auffällige Einzelbäume:</strong> ${outliers.map(o => `[Nr. ${o.nr || '-'}: ${o.schaden || '-'} → ${o.mass || '-'}]`).join('; ')}</div>` : ''}
+            ${item.bemerkungen ? `<div style="margin-top:4px;"><strong>Bemerkungen:</strong> ${item.bemerkungen.replace(/\n/g, '<br>')}</div>` : ''}
+          </div>
+
+          ${photos.length ? `
+            <div class="batch-sec">
+              <h4>4. Fotodokumentation</h4>
+              <div class="batch-photos">
+                ${photos.map(p => `<div class="batch-photo-box"><img src="${p.src}"><div>${p.caption || ''}</div></div>`).join('')}
+              </div>
+            </div>
+          ` : ''}
+
+          <div class="batch-sec" style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+            <div>
+              <strong>Freigabe:</strong> ${item.freigabe_ja ? 'JA – Arbeiten sicher durchführbar' : (item.freigabe_nein ? 'NEIN – Arbeiten gestoppt' : '—')}<br>
+              <strong>Ort, Datum:</strong> ${item.ort_datum || item.datum || '—'}<br>
+              <strong>Verantwortlicher:</strong> ${item.verantwortlicher || '—'}
+            </div>
+            <div style="text-align:center;">
+              ${item.sig ? `<img src="${item.sig}" style="height:55px; border-bottom:1px solid #333;">` : '<div style="height:55px; width:160px; border-bottom:1px solid #333;"></div>'}
+              <div style="font-size:8pt; color:#555;">Unterschrift</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const container = document.getElementById('batch-print-container');
+    container.innerHTML = html;
+    closeArchive();
+    document.body.classList.add('batch-printing');
+    setTimeout(() => {
+      window.print();
+      document.body.classList.remove('batch-printing');
+    }, 250);
   }
 
   updateCount();
