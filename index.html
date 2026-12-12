@@ -511,7 +511,7 @@
     <h2>5. Baumbezogene Gefahren (Einzelbaum oder Sammel-GBU)</h2>
     <div class="mode-switch no-print">
       <button type="button" class="mode-btn active" id="btn-einzel" onclick="setMode('einzel')">Einzelbaum</button>
-      <button type="button" class="mode-btn" id="btn-sammel" onclick="setMode('sammel')">Sammel-GBU (Allee / Park)</button>
+      <button type="button" class="mode-btn" id="btn-sammel" onclick="setMode('sammel')">Sammel-GBU</button>
     </div>
     <input type="hidden" data-field="modus" id="modus-field" value="einzel">
 
@@ -950,7 +950,7 @@
     document.getElementById('btn-einzel').classList.toggle('active', mode === 'einzel');
     document.getElementById('btn-sammel').classList.toggle('active', mode === 'sammel');
     document.getElementById('lbl-baumart').textContent = mode === 'sammel'
-      ? 'Baumart(en) & Anzahl (z. B. 25x Linde Allee)'
+      ? 'Baumart(en) & Anzahl (z. B. 25x Linde)'
       : 'Baumart';
   }
 
