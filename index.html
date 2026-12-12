@@ -406,7 +406,10 @@
     <div class="grid-3">
       <div>
         <label class="field-label">Einsatzort / Baustelle</label>
-        <input type="text" data-field="einsatzort" id="einsatzort-field" placeholder="Straße, Ort / Objekt">
+        <div class="input-with-btn">
+          <input type="text" data-field="einsatzort" id="einsatzort-field" placeholder="Straße, Ort / Objekt">
+          <button type="button" class="btn btn-info no-print" id="gps-einsatzort-btn" onclick="fillLocationGPS('einsatzort')">📍 Straße</button>
+        </div>
       </div>
       <div>
         <label class="field-label">Datum</label>
@@ -742,7 +745,6 @@
     const presets = getTeamPresets();
     const namedPresets = presets.filter(p => p.name && p.name.trim());
 
-    // Update row dropdowns
     for (let i = 1; i <= 4; i++) {
       const sel = document.getElementById(`p_sel_${i}`);
       const currentVal = document.getElementById(`p_name_${i}`).value;
@@ -766,7 +768,6 @@
       syncPrintName(i);
     }
 
-    // Update Aufsicht & Verantwortlicher quick dropdowns
     ['aufsicht-select', 'verantw-select'].forEach(id => {
       const s = document.getElementById(id);
       if (!s) return;
@@ -887,9 +888,12 @@
       alert('GPS wird von diesem Browser/Gerät nicht unterstützt.');
       return;
     }
-    const btn = target === 'ort_datum'
-      ? document.getElementById('gps-ort-btn')
-      : document.getElementById('gps-rp-btn');
+    const btnMap = {
+      einsatzort: document.getElementById('gps-einsatzort-btn'),
+      ort_datum: document.getElementById('gps-ort-btn'),
+      rettungspunkt: document.getElementById('gps-rp-btn')
+    };
+    const btn = btnMap[target];
     const origLabel = btn.innerHTML;
     btn.disabled = true;
     btn.innerHTML = '⏳ Suche...';
@@ -899,7 +903,9 @@
         const lat = pos.coords.latitude.toFixed(5);
         const lon = pos.coords.longitude.toFixed(5);
         const coordsStr = `${lat}, ${lon}`;
-        let placeName = '';
+        let city = '';
+        let road = '';
+        let fullAddress = '';
 
         try {
           const resp = await fetch(
@@ -909,22 +915,26 @@
           if (resp.ok) {
             const json = await resp.json();
             const addr = json.address || {};
-            const city = addr.city || addr.town || addr.village || addr.municipality || addr.hamlet || '';
-            const road = addr.road ? (addr.house_number ? `${addr.road} ${addr.house_number}` : addr.road) : '';
-            if (target === 'ort_datum') {
-              placeName = city || road || '';
-            } else {
-              placeName = [road, city].filter(Boolean).join(', ');
-            }
+            city = addr.city || addr.town || addr.village || addr.municipality || addr.hamlet || '';
+            const streetName = addr.road || addr.pedestrian || addr.footway || addr.path || '';
+            road = streetName ? (addr.house_number ? `${streetName} ${addr.house_number}` : streetName) : '';
+            fullAddress = [road, city].filter(Boolean).join(', ');
           }
         } catch (e) {}
 
-        if (target === 'ort_datum') {
+        if (target === 'einsatzort') {
+          if (fullAddress) {
+            document.getElementById('einsatzort-field').value = fullAddress;
+          } else {
+            alert('Straßenname konnte für diese Position nicht aufgelöst werden (z. B. ohne Internetverbindung oder abseits von Straßen).');
+          }
+        } else if (target === 'ort_datum') {
           const today = formatTodayGerman();
+          const placeName = city || road || '';
           const loc = placeName ? `${placeName} (GPS: ${coordsStr})` : `GPS: ${coordsStr}`;
           document.getElementById('ort-datum-field').value = `${loc}, ${today}`;
         } else {
-          const rpText = placeName ? `${placeName} (GPS: ${coordsStr})` : `GPS: ${coordsStr}`;
+          const rpText = fullAddress ? `${fullAddress} (GPS: ${coordsStr})` : `GPS: ${coordsStr}`;
           document.getElementById('rettungspunkt-field').value = rpText;
         }
 
