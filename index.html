@@ -101,6 +101,13 @@
     color: var(--text);
   }
   input:focus, textarea:focus { outline: none; border-color: var(--primary-light); }
+  .input-with-btn {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .input-with-btn input { flex: 1; }
+  .input-with-btn .btn { white-space: nowrap; padding: 0 12px; }
   .check-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
   .check-item {
     display: flex;
@@ -264,7 +271,7 @@
     cursor: pointer;
   }
 
-  /* Batch Print Container (hidden on screen, shown on print when active) */
+  /* Batch Print Container */
   #batch-print-container { display: none; }
   .batch-doc {
     border: 1.5px solid #333;
@@ -363,7 +370,7 @@
     <div class="grid-3">
       <div>
         <label class="field-label">Einsatzort / Baustelle</label>
-        <input type="text" data-field="einsatzort" placeholder="Straße, Ort / Objekt">
+        <input type="text" data-field="einsatzort" id="einsatzort-field" placeholder="Straße, Ort / Objekt">
       </div>
       <div>
         <label class="field-label">Datum</label>
@@ -381,7 +388,10 @@
       </div>
       <div>
         <label class="field-label">Rettungspunkt / genaue Zufahrt</label>
-        <input type="text" data-field="rettungspunkt" placeholder="Zufahrt, Hausnummer, GPS/RP">
+        <div class="input-with-btn">
+          <input type="text" data-field="rettungspunkt" id="rettungspunkt-field" placeholder="Zufahrt, Hausnummer, GPS/RP">
+          <button type="button" class="btn btn-info no-print" id="gps-rp-btn" onclick="fillLocationGPS('rettungspunkt')">📍 GPS</button>
+        </div>
       </div>
     </div>
   </div>
@@ -544,7 +554,10 @@
     <div class="grid-2" style="margin-bottom:12px;">
       <div>
         <label class="field-label">Ort, Datum</label>
-        <input type="text" data-field="ort_datum" placeholder="Ort, Datum">
+        <div class="input-with-btn">
+          <input type="text" data-field="ort_datum" id="ort-datum-field" placeholder="Ort, Datum">
+          <button type="button" class="btn btn-info no-print" id="gps-ort-btn" onclick="fillLocationGPS('ort_datum')">📍 GPS + Datum</button>
+        </div>
       </div>
       <div>
         <label class="field-label">Name des Verantwortlichen</label>
@@ -611,6 +624,79 @@
 
   // Set default date
   document.getElementById('datum-field').valueAsDate = new Date();
+
+  function formatTodayGerman() {
+    const d = new Date();
+    const dd = String(d.getDate()).padStart(2, '0');
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const yyyy = d.getFullYear();
+    return `${dd}.${mm}.${yyyy}`;
+  }
+
+  // GPS Location + Reverse Geocoding
+  function fillLocationGPS(target) {
+    if (!navigator.geolocation) {
+      alert('GPS wird von diesem Browser/Gerät nicht unterstützt.');
+      return;
+    }
+    const btn = target === 'ort_datum'
+      ? document.getElementById('gps-ort-btn')
+      : document.getElementById('gps-rp-btn');
+    const origLabel = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Suche...';
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude.toFixed(5);
+        const lon = pos.coords.longitude.toFixed(5);
+        const coordsStr = `${lat}, ${lon}`;
+        let placeName = '';
+
+        try {
+          const resp = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&accept-language=de`,
+            { headers: { 'Accept': 'application/json' } }
+          );
+          if (resp.ok) {
+            const json = await resp.json();
+            const addr = json.address || {};
+            const city = addr.city || addr.town || addr.village || addr.municipality || addr.hamlet || '';
+            const road = addr.road ? (addr.house_number ? `${addr.road} ${addr.house_number}` : addr.road) : '';
+            if (target === 'ort_datum') {
+              placeName = city || road || '';
+            } else {
+              placeName = [road, city].filter(Boolean).join(', ');
+            }
+          }
+        } catch (e) {
+          // Offline fallback: use coordinates
+        }
+
+        if (target === 'ort_datum') {
+          const today = formatTodayGerman();
+          const loc = placeName ? `${placeName} (GPS: ${coordsStr})` : `GPS: ${coordsStr}`;
+          document.getElementById('ort-datum-field').value = `${loc}, ${today}`;
+        } else {
+          const rpText = placeName ? `${placeName} (GPS: ${coordsStr})` : `GPS: ${coordsStr}`;
+          document.getElementById('rettungspunkt-field').value = rpText;
+        }
+
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+      },
+      (err) => {
+        btn.disabled = false;
+        btn.innerHTML = origLabel;
+        if (err.code === 1) {
+          alert('Standortzugriff wurde blockiert. Bitte in den Tablet-/Browser-Einstellungen GPS für diese Seite erlauben.');
+        } else {
+          alert('GPS-Position konnte gerade nicht ermittelt werden (ggf. unter dichtem Kronendach kurz warten und erneut tippen).');
+        }
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+  }
 
   // Mode toggle
   function setMode(mode) {
