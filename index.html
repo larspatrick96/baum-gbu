@@ -540,9 +540,6 @@
     <h2>4. Ausrüstung, Einsatzort &amp; Rettungskette</h2>
     <div class="check-grid">
       <label class="check-item"><input type="checkbox" data-field="aus_psa"> PSA vollständig &amp; geprüft</label>
-      <label class="check-item"><input type="checkbox" data-field="aus_2skt"> Zwei Kletterausrüstungen vor Ort</label>
-      <label class="check-item"><input type="checkbox" data-field="aus_abseil"> Abseilausrüstung geprüft</label>
-      <label class="check-item"><input type="checkbox" data-field="aus_rettung"> Rettungsmaterial / -seil bereit</label>
       <label class="check-item"><input type="checkbox" data-field="aus_masch"> Maschinen &amp; Sägen geprüft</label>
       <label class="check-item"><input type="checkbox" data-field="aus_eh"> Erste-Hilfe-Material vor Ort</label>
       <label class="check-item"><input type="checkbox" data-field="aus_absperr"> Verkehrssicherung / Absperrung</label>
@@ -550,6 +547,9 @@
       <label class="check-item"><input type="checkbox" data-field="ort_strom"> Stromleitungen beachtet</label>
       <label class="check-item"><input type="checkbox" data-field="ort_fall"> Fallbereich frei</label>
       <label class="check-item"><input type="checkbox" data-field="ort_notruf"> Notruf möglich &amp; Ruf-/Sichtkontakt</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_2skt"> Zwei Kletterausrüstungen vor Ort</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_abseil"> Abseilausrüstung geprüft</label>
+      <label class="check-item"><input type="checkbox" data-field="aus_rettung"> Rettungsmaterial / -seil bereit</label>
     </div>
   </div>
 
@@ -1405,7 +1405,7 @@
 
           <div class="batch-sec">
             <h4>2. Ausrüstung, Einsatzort &amp; Rettungskette</h4>
-            <div>${getCheckedText(item, ['aus_psa','aus_2skt','aus_abseil','aus_rettung','aus_masch','aus_eh','aus_absperr','ort_wetter','ort_strom','ort_fall','ort_notruf'])}</div>
+            <div>${getCheckedText(item, ['aus_psa','aus_masch','aus_eh','aus_absperr','ort_wetter','ort_strom','ort_fall','ort_notruf','aus_2skt','aus_abseil','aus_rettung'])}</div>
           </div>
 
           <div class="batch-sec">
