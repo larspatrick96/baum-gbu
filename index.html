@@ -90,15 +90,33 @@
   }
   .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
   .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+  .grid-einsatz {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.55fr) minmax(130px, 0.85fr) minmax(145px, 1fr);
+    gap: 10px;
+  }
+  .grid-einsatz > div, .grid-2 > div, .grid-3 > div { min-width: 0; }
+  @media (max-width: 600px) {
+    .grid-einsatz { grid-template-columns: 1fr; }
+  }
   label.field-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
   input[type="text"], input[type="date"], textarea, select {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
     padding: 10px 12px;
     border: 1.5px solid var(--border);
     border-radius: 8px;
     font-size: 0.95rem;
     background: #fff;
     color: var(--text);
+  }
+  input[type="date"] {
+    padding: 9px 8px;
+    font-size: 0.9rem;
+    -webkit-appearance: none;
+    appearance: none;
   }
   input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary-light); }
   .input-with-btn {
@@ -307,10 +325,11 @@
   /* Batch Print Container */
   #batch-print-container { display: none; }
   .batch-doc {
+    display: block;
     border: 1.5px solid #333;
     border-radius: 8px;
     padding: 14px;
-    margin-bottom: 18px;
+    margin-bottom: 20px;
     page-break-after: always;
     break-after: page;
   }
@@ -360,8 +379,22 @@
     object-fit: cover;
   }
 
+  /* On-screen banner while batch print view is active */
+  #batch-exit-bar {
+    display: none;
+    background: #1b4332;
+    color: #fff;
+    padding: 10px 16px;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  body.batch-printing #batch-exit-bar { display: flex; }
+  body.batch-printing #form-root { display: none !important; }
+  body.batch-printing #batch-print-container { display: block !important; max-width: 920px; margin: 0 auto; padding: 10px; }
+
   @media print {
-    header, .bottom-bar, .no-print, .modal-backdrop { display: none !important; }
+    header, .bottom-bar, .no-print, .modal-backdrop, #batch-exit-bar { display: none !important; }
     body { background: #fff; padding: 0; font-size: 10.5pt; }
     .container { max-width: 100%; margin: 0; padding: 0; }
     .card { box-shadow: none; border: 1px solid #999; break-inside: avoid; margin-bottom: 10px; padding: 12px; }
@@ -371,7 +404,9 @@
     .pers-print-name { display: inline !important; }
 
     body.batch-printing #form-root { display: none !important; }
-    body.batch-printing #batch-print-container { display: block !important; }
+    body.batch-printing #batch-print-container { display: block !important; max-width: 100%; padding: 0; }
+    .batch-doc { border: 1.5px solid #333; margin-bottom: 0; page-break-after: always; break-after: page; }
+    .batch-doc:last-child { page-break-after: auto; break-after: auto; }
   }
   .pers-print-name { display: none; font-weight: 600; }
 </style>
@@ -389,10 +424,18 @@
   </div>
 </header>
 
+<div id="batch-exit-bar" class="no-print">
+  <span>Sammel-PDF-Ansicht (<span id="batch-count-lbl">0</span> Tage geladen)</span>
+  <div style="display:flex; gap:8px;">
+    <button class="btn btn-light" onclick="window.print()">Erneut drucken / PDF</button>
+    <button class="btn btn-outline" onclick="exitBatchPrint()">Zurück zum Formular</button>
+  </div>
+</div>
+
 <div class="container" id="form-root">
 
   <div class="banner-folgetag" id="folgetag-banner">
-    Folgetag-Modus aktiv: Baumdaten wurden übernommen. Bitte kurz Witterung, Absperrung, PSA &amp; Personal für heute prüfen und unten unterschreiben.
+    <div>Folgetag-Modus aktiv: Baumdaten wurden übernommen. Bitte kurz Witterung, Absperrung, PSA &amp; Personal für heute prüfen, unterschreiben und anschließend <strong>„Im Tablet speichern“</strong> antippen, damit dieser Tag im Archiv für das Sammel-PDF erscheint.</div>
   </div>
 
   <!-- 1. Einsatzdaten -->
@@ -403,7 +446,7 @@
       <label class="check-item"><input type="checkbox" data-field="verf_wab"> Hubarbeitsbühne (WAB)</label>
       <label class="check-item"><input type="checkbox" data-field="verf_kran"> Einsatz von Kranen</label>
     </div>
-    <div class="grid-3">
+    <div class="grid-einsatz">
       <div>
         <label class="field-label">Einsatzort / Baustelle</label>
         <div class="input-with-btn">
@@ -480,6 +523,7 @@
       <label class="check-item"><input type="checkbox" data-field="arb_pflege"> Kronenpflege</label>
       <label class="check-item"><input type="checkbox" data-field="arb_totholz"> Totholzentnahme</label>
       <label class="check-item"><input type="checkbox" data-field="arb_einkuerz"> Kroneneinkürzung</label>
+      <label class="check-item"><input type="checkbox" data-field="arb_lichtraum"> Lichtraumprofil</label>
       <label class="check-item"><input type="checkbox" data-field="arb_sicherung"> Kronensicherung / -sicherungsschnitt</label>
       <label class="check-item"><input type="checkbox" data-field="arb_faellung"> Fällung</label>
       <label class="check-item"><input type="checkbox" data-field="arb_abseil"> Fällung mit Abseiltechnik</label>
@@ -662,7 +706,7 @@
       <button class="btn btn-outline" onclick="closeArchive()">Schließen</button>
     </div>
     <p style="font-size:0.82rem; color:#64748b; margin-top:0;">
-      <strong>Mehrtagesbaustelle:</strong> Haken Sie links alle Tage einer Baustelle an und klicken Sie auf <strong>„Ausgewählte als Sammel-PDF“</strong>, um alle Tage in einer einzigen PDF-Datei zu sichern.
+      <strong>Mehrtagesbaustelle:</strong> Speichern Sie jeden Tag zuerst unten über <em>„Im Tablet speichern“</em>. Haken Sie danach hier links alle Tage der Baustelle an und tippen Sie auf <strong>„Ausgewählte als Sammel-PDF“</strong>.
     </p>
     <div class="archive-toolbar" id="archive-toolbar" style="display:none;">
       <span style="font-size:0.88rem; font-weight:600; color:var(--primary);" id="sel-info">0 ausgewählt</span>
@@ -681,6 +725,7 @@
   const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
   let currentPhotos = [];
   let selectedIndices = new Set();
+  let isUnsavedFolgetag = false;
 
   function getTeamPresets() {
     try {
@@ -1128,6 +1173,7 @@
   }
 
   function loadData(data, modeType = 'open') {
+    exitBatchPrint();
     document.querySelectorAll('[data-field]').forEach(el => {
       const key = el.getAttribute('data-field');
       if (key in data) {
@@ -1153,10 +1199,14 @@
     if (modeType === 'folgetag') {
       document.getElementById('datum-field').valueAsDate = new Date();
       insertFolgetagText();
-    } else if (data.sig) {
-      const img = new Image();
-      img.onload = () => ctx.drawImage(img, 0, 0);
-      img.src = data.sig;
+      isUnsavedFolgetag = true;
+    } else {
+      isUnsavedFolgetag = false;
+      if (data.sig) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = data.sig;
+      }
     }
     closeArchive();
   }
@@ -1166,11 +1216,22 @@
     const list = getArchive();
     list.unshift(data);
     if (setArchive(list)) {
-      alert('GBU wurde lokal auf dem Tablet gespeichert!');
+      isUnsavedFolgetag = false;
+      alert('GBU wurde lokal auf dem Tablet gespeichert! Sie finden den Tag jetzt im Archiv (oben rechts) für das Sammel-PDF.');
     }
   }
 
   function openArchive() {
+    if (isUnsavedFolgetag) {
+      if (confirm('Der aktuell geöffnete Folgetag wurde noch nicht im Archiv gespeichert. Jetzt zuerst speichern, damit er beim Sammel-PDF mit ausgewählt werden kann?')) {
+        const data = collectData();
+        const list = getArchive();
+        list.unshift(data);
+        if (setArchive(list)) {
+          isUnsavedFolgetag = false;
+        }
+      }
+    }
     selectedIndices.clear();
     renderArchiveList();
     document.getElementById('archive-modal').style.display = 'block';
@@ -1245,6 +1306,8 @@
 
   function resetForm() {
     if (!confirm('Neues leeres Formular starten?')) return;
+    exitBatchPrint();
+    isUnsavedFolgetag = false;
     document.querySelectorAll('[data-field]').forEach(el => {
       if (el.type === 'checkbox') el.checked = false;
       else if (el.id !== 'modus-field') el.value = '';
@@ -1262,8 +1325,12 @@
 
   // Single Print
   function printSingle() {
-    document.body.classList.remove('batch-printing');
+    exitBatchPrint();
     window.print();
+  }
+
+  function exitBatchPrint() {
+    document.body.classList.remove('batch-printing');
   }
 
   // Batch Print (Multiple days into one PDF)
@@ -1284,7 +1351,8 @@
       team_komm: 'Kommunikation abgesprochen', team_boden: 'Bodenperson/Sicherungsposten',
       team_eignung: 'Gesundheitl. Eignung & Erfahrung',
       arb_pflege: 'Kronenpflege', arb_totholz: 'Totholzentnahme', arb_einkuerz: 'Kroneneinkürzung',
-      arb_sicherung: 'Kronensicherung', arb_faellung: 'Fällung', arb_abseil: 'Fällung m. Abseiltechnik', arb_kran: 'Fällung m. Kran',
+      arb_lichtraum: 'Lichtraumprofil', arb_sicherung: 'Kronensicherung', arb_faellung: 'Fällung',
+      arb_abseil: 'Fällung m. Abseiltechnik', arb_kran: 'Fällung m. Kran',
       aus_psa: 'PSA geprüft', aus_2skt: '2 Kletterausrüstungen', aus_abseil: 'Abseilausrüstung',
       aus_rettung: 'Rettungsmaterial', aus_masch: 'Maschinen geprüft', aus_eh: 'Erste Hilfe',
       aus_absperr: 'Verkehrssicherung', ort_wetter: 'Witterung ok', ort_strom: 'Stromleitungen beachtet',
@@ -1332,7 +1400,7 @@
             <div><strong>Aufsicht / Rettungspunkt:</strong> ${item.aufsicht || '—'} / ${item.rettungspunkt || '—'}</div>
             <div><strong>Personal:</strong> ${team.join('; ') || '—'}</div>
             <div><strong>Unterweisung:</strong> ${getCheckedText(item, ['team_bespr','team_einget','team_komm','team_boden','team_eignung'])}</div>
-            <div><strong>Arbeiten:</strong> ${getCheckedText(item, ['arb_pflege','arb_totholz','arb_einkuerz','arb_sicherung','arb_faellung','arb_abseil','arb_kran'])} ${item.arb_sonst ? '(' + item.arb_sonst + ')' : ''}</div>
+            <div><strong>Arbeiten:</strong> ${getCheckedText(item, ['arb_pflege','arb_totholz','arb_einkuerz','arb_lichtraum','arb_sicherung','arb_faellung','arb_abseil','arb_kran'])} ${item.arb_sonst ? '(' + item.arb_sonst + ')' : ''}</div>
           </div>
 
           <div class="batch-sec">
@@ -1376,12 +1444,12 @@
 
     const container = document.getElementById('batch-print-container');
     container.innerHTML = html;
+    document.getElementById('batch-count-lbl').textContent = chosen.length;
     closeArchive();
     document.body.classList.add('batch-printing');
     setTimeout(() => {
       window.print();
-      document.body.classList.remove('batch-printing');
-    }, 250);
+    }, 350);
   }
 
   refreshTeamDropdowns();
