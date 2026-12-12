@@ -18,6 +18,8 @@
     --muted: #64748b;
     --accent: #d8f3dc;
     --danger: #b91c1c;
+    --info-bg: #e0f2fe;
+    --info-text: #0369a1;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body {
@@ -57,8 +59,20 @@
   .btn-light { background: rgba(255,255,255,0.18); color: #fff; }
   .btn-primary { background: var(--primary); color: #fff; }
   .btn-outline { background: #fff; border: 1.5px solid var(--primary); color: var(--primary); }
+  .btn-info { background: var(--info-bg); border: 1.5px solid #7dd3fc; color: var(--info-text); }
   .btn-danger { background: #fee2e2; color: var(--danger); }
   .container { max-width: 920px; margin: 16px auto; padding: 0 14px; }
+  .banner-folgetag {
+    display: none;
+    background: var(--info-bg);
+    border: 1.5px solid #7dd3fc;
+    color: var(--info-text);
+    padding: 12px 16px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
   .card {
     background: var(--card);
     border-radius: 12px;
@@ -170,7 +184,7 @@
   }
   .modal-box {
     background: #fff;
-    max-width: 650px;
+    max-width: 720px;
     margin: 30px auto;
     border-radius: 12px;
     padding: 20px;
@@ -208,6 +222,10 @@
 </header>
 
 <div class="container" id="form-root">
+
+  <div class="banner-folgetag" id="folgetag-banner">
+    Folgetag-Modus aktiv: Baumdaten wurden übernommen. Bitte kurz Witterung, Absperrung, PSA &amp; Personal für heute prüfen und unten unterschreiben.
+  </div>
 
   <!-- 1. Einsatzdaten -->
   <div class="card">
@@ -369,8 +387,11 @@
     </div>
 
     <div>
-      <label class="field-label">Allgemeine Bemerkungen / Besonderheiten</label>
-      <textarea rows="2" data-field="bemerkungen" placeholder="z. B. Alle 20 Bäume der Allee gesichtet; Ausnahmen siehe oben."></textarea>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px; flex-wrap:wrap; gap:6px;">
+        <label class="field-label" style="margin:0;">Allgemeine Bemerkungen / Besonderheiten</label>
+        <button type="button" class="btn btn-info no-print" style="padding:5px 10px; font-size:0.78rem;" onclick="insertFolgetagText()">+ Folgetag-Vermerk einfügen</button>
+      </div>
+      <textarea rows="3" id="bemerkungen-field" data-field="bemerkungen" placeholder="z. B. Alle 20 Bäume der Allee gesichtet; Ausnahmen siehe oben."></textarea>
     </div>
   </div>
 
@@ -408,16 +429,18 @@
 <!-- Archiv Modal -->
 <div class="modal-backdrop" id="archive-modal">
   <div class="modal-box">
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
       <h2 style="margin:0; color:var(--primary);">Gespeicherte GBUs</h2>
       <button class="btn btn-outline" onclick="closeArchive()">Schließen</button>
     </div>
+    <p style="font-size:0.82rem; color:#64748b; margin-top:0;">Tipp für mehrtägige Baustellen: Klicken Sie beim Eintrag von Tag 1 auf <strong>„Folgetag“</strong> – Datum und Vermerk werden automatisch für heute gesetzt.</p>
     <div id="archive-list"></div>
   </div>
 </div>
 
 <script>
   const STORAGE_KEY = 'svlfg_baum_gbu_v1';
+  const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
 
   // Init Personal Rows
   const persBody = document.getElementById('pers-body');
@@ -446,6 +469,15 @@
     document.getElementById('lbl-baumart').textContent = mode === 'sammel'
       ? 'Baumart(en) & Anzahl (z. B. 25x Linde Allee)'
       : 'Baumart';
+  }
+
+  // Folgetag text helper
+  function insertFolgetagText() {
+    const field = document.getElementById('bemerkungen-field');
+    if (!field.value.includes('Folgetag (Mehrtagesbaustelle)')) {
+      field.value = field.value.trim() ? (FOLGETAG_NOTE + '\n' + field.value.trim()) : FOLGETAG_NOTE;
+    }
+    document.getElementById('folgetag-banner').style.display = 'block';
   }
 
   // Outliers
@@ -537,7 +569,7 @@
     return data;
   }
 
-  function loadData(data, asTemplate = false) {
+  function loadData(data, modeType = 'open') {
     document.querySelectorAll('[data-field]').forEach(el => {
       const key = el.getAttribute('data-field');
       if (key in data) {
@@ -554,8 +586,11 @@
       addOutlier();
     }
     clearSig();
-    if (asTemplate) {
+    document.getElementById('folgetag-banner').style.display = 'none';
+
+    if (modeType === 'folgetag') {
       document.getElementById('datum-field').valueAsDate = new Date();
+      insertFolgetagText();
     } else if (data.sig) {
       const img = new Image();
       img.onload = () => ctx.drawImage(img, 0, 0);
@@ -584,9 +619,9 @@
             <strong>${item.einsatzort || 'Ohne Einsatzort'}</strong><br>
             <small style="color:#64748b;">Datum: ${item.datum || '-'} | ${item.baumart || '-'}</small>
           </div>
-          <div style="display:flex; gap:6px;">
-            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, false)">Öffnen</button>
-            <button class="btn btn-outline" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, true)">Als Vorlage</button>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button class="btn btn-primary" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'open')">Öffnen</button>
+            <button class="btn btn-info" style="padding:6px 10px; font-size:0.8rem;" onclick="loadByIndex(${idx}, 'folgetag')">Folgetag</button>
             <button class="btn btn-danger" style="padding:6px 10px; font-size:0.8rem;" onclick="deleteByIndex(${idx})">✕</button>
           </div>
         </div>
@@ -599,9 +634,9 @@
     document.getElementById('archive-modal').style.display = 'none';
   }
 
-  function loadByIndex(idx, asTemplate) {
+  function loadByIndex(idx, modeType) {
     const list = getArchive();
-    if (list[idx]) loadData(list[idx], asTemplate);
+    if (list[idx]) loadData(list[idx], modeType);
   }
 
   function deleteByIndex(idx) {
@@ -618,6 +653,7 @@
       else if (el.id !== 'modus-field') el.value = '';
     });
     document.getElementById('datum-field').valueAsDate = new Date();
+    document.getElementById('folgetag-banner').style.display = 'none';
     setMode('einzel');
     document.getElementById('outliers-list').innerHTML = '';
     addOutlier();
