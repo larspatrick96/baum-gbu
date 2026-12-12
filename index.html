@@ -145,6 +145,14 @@
     accent-color: var(--primary);
     flex-shrink: 0;
   }
+  .dauer-toggle {
+    width: 100%;
+    min-height: 41px;
+    margin: 0;
+    background: #fff;
+    border: 1.5px solid var(--border);
+    font-weight: 600;
+  }
   .mode-switch { display: flex; gap: 10px; margin-bottom: 14px; }
   .mode-btn {
     flex: 1;
@@ -459,8 +467,10 @@
         <input type="date" data-field="datum" id="datum-field">
       </div>
       <div>
-        <label class="field-label">Dauer (von – bis)</label>
-        <input type="text" data-field="dauer" placeholder="z. B. 07:30 – 16:00">
+        <label class="field-label">Dauer</label>
+        <label class="check-item dauer-toggle">
+          <input type="checkbox" data-field="dauer_ganzer_tag" id="dauer-ganzer-tag"> Ganzer Tag
+        </label>
       </div>
     </div>
     <div class="grid-2" style="margin-top:10px;">
@@ -1013,7 +1023,8 @@
   function insertFolgetagText() {
     const field = document.getElementById('bemerkungen-field');
     if (!field.value.includes('Folgetag (Mehrtagesbaustelle)')) {
-      field.value = field.value.trim() ? (FOLGETAG_NOTE + '\n' + field.value.trim()) : FOLGETAG_NOTE;
+      field.value = field.value.trim() ? (FOLGETAG_NOTE + '
+' + field.value.trim()) : FOLGETAG_NOTE;
     }
     document.getElementById('folgetag-banner').style.display = 'block';
   }
@@ -1181,6 +1192,10 @@
         else el.value = data[key];
       }
     });
+    // Abwärtskompatibilität falls älterer Eintrag noch Text in "dauer" hatte
+    if (!('dauer_ganzer_tag' in data) && data.dauer && /ganz/i.test(data.dauer)) {
+      document.getElementById('dauer-ganzer-tag').checked = true;
+    }
     refreshTeamDropdowns();
     setMode(data.modus || 'einzel');
     const list = document.getElementById('outliers-list');
@@ -1380,6 +1395,7 @@
       }
       const outliers = (item.outliers || []).filter(o => o.nr || o.schaden || o.mass);
       const photos = item.photos || [];
+      const dauerText = item.dauer_ganzer_tag ? '✓ Ganzer Tag' : (item.dauer || '—');
 
       return `
         <div class="batch-doc">
@@ -1390,7 +1406,7 @@
             </div>
             <div style="text-align:right; font-size:9.5pt;">
               <strong>Datum: ${item.datum || '—'}</strong><br>
-              Dauer: ${item.dauer || '—'}
+              Dauer: ${dauerText}
             </div>
           </div>
 
@@ -1415,7 +1431,8 @@
             <div><strong>Umfeld &amp; Stamm:</strong> ${getCheckedText(item, ['u_bodenriss','u_wurzel','s_defekt','s_pilz','s_faul','s_rinde'])}</div>
             <div><strong>Krone:</strong> ${getCheckedText(item, ['k_vital','k_totholz','k_zwiesel','k_ausbruch','k_insekt','k_kapp'])}</div>
             ${outliers.length ? `<div style="margin-top:4px;"><strong>Auffällige Einzelbäume:</strong> ${outliers.map(o => `[Nr. ${o.nr || '-'}: ${o.schaden || '-'} → ${o.mass || '-'}]`).join('; ')}</div>` : ''}
-            ${item.bemerkungen ? `<div style="margin-top:4px;"><strong>Bemerkungen:</strong> ${item.bemerkungen.replace(/\n/g, '<br>')}</div>` : ''}
+            ${item.bemerkungen ? `<div style="margin-top:4px;"><strong>Bemerkungen:</strong> ${item.bemerkungen.replace(/
+/g, '<br>')}</div>` : ''}
           </div>
 
           ${photos.length ? `
