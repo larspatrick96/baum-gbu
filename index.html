@@ -443,8 +443,8 @@
 
 <header>
   <div>
-    <h1>Baumsicherheitsbeurteilung (SVLFG)</h1>
-    <p>Einsatzbezogene Gefährdungsermittlung &amp; Sammel-GBU <span id="autosave-badge" class="no-print" style="display:none; margin-left:6px; background:rgba(255,255,255,0.2); padding:2px 7px; border-radius:6px; font-size:0.74rem;">● Entwurf gesichert</span></p>
+    <h1 id="main-doc-h1">Baumsicherheitsbeurteilung (SVLFG)</h1>
+    <p id="main-doc-sub">Einsatzbezogene Gefährdungsermittlung &amp; Sammel-GBU <span id="autosave-badge" class="no-print" style="display:none; margin-left:6px; background:rgba(255,255,255,0.2); padding:2px 7px; border-radius:6px; font-size:0.74rem;">● Entwurf gesichert</span></p>
   </div>
   <div class="header-btns">
     <button class="btn btn-light" onclick="openArchive()">Archiv (<span id="arch-count">0</span>)</button>
@@ -523,7 +523,7 @@
     <div style="margin-top:10px;" class="no-print">
       <label class="field-label">Kunde / Projekt &amp; PDF-Dateiname (wird automatisch vorgeschlagen, änderbar)</label>
       <div class="input-with-btn">
-        <input type="text" data-field="pdf_name" id="pdf-name-field" placeholder="z. B. GBU_2026-12-13_Mueller_Hauptstr-12" oninput="pdfNameManuallyEdited = true;">
+        <input type="text" data-field="pdf_name" id="pdf-name-field" placeholder="z. B. GBU_2026-12-13_Mueller_Hauptstr-12" oninput="pdfNameManuallyEdited = true; syncLiveDocTitle();">
         <button type="button" class="btn btn-outline" style="padding:0 10px; font-size:0.82rem;" onclick="resetAutoPdfName()" title="Automatisch aus Datum &amp; Einsatzort neu bilden">↻ Auto</button>
       </div>
     </div>
@@ -728,7 +728,8 @@
 
 <div class="bottom-bar no-print">
   <button class="btn btn-primary" onclick="saveToArchive()">Im Tablet speichern</button>
-  <button class="btn btn-outline" onclick="printSingle()">Als PDF drucken / sichern</button>
+  <button class="btn btn-info" id="direct-pdf-btn" onclick="downloadSinglePdf()">📄 PDF direkt speichern / teilen</button>
+  <button class="btn btn-outline" onclick="printSingle()" title="Klassischer Browser-Druckdialog">🖨️</button>
 </div>
 
 <!-- Stamm-Team Modal -->
@@ -763,7 +764,7 @@
         <span style="font-size:0.88rem; font-weight:600; color:var(--primary);" id="sel-info">0 ausgewählt</span>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-outline" style="padding:7px 11px; font-size:0.82rem;" onclick="toggleSelectAll()">Alle an-/abwählen</button>
-          <button class="btn btn-primary" style="padding:7px 12px; font-size:0.85rem;" onclick="printSelectedBatch()">Ausgewählte als Sammel-PDF</button>
+          <button class="btn btn-primary" id="batch-pdf-btn" style="padding:7px 12px; font-size:0.85rem;" onclick="downloadSelectedBatchPdf()">📄 Sammel-PDF speichern / teilen</button>
         </div>
       </div>
       <div style="margin-top:8px;">
@@ -772,6 +773,21 @@
       </div>
     </div>
     <div id="archive-list"></div>
+  </div>
+</div>
+
+
+<!-- PDF Bereit / Download-Dialog -->
+<div class="modal-backdrop" id="pdf-ready-modal">
+  <div class="modal-box" style="max-width:480px; text-align:center;">
+    <h2 style="margin-top:0; color:var(--primary);">PDF ist bereit</h2>
+    <p style="font-size:0.9rem; color:var(--text); margin-bottom:6px;">Dateiname:</p>
+    <div id="pdf-ready-filename" style="background:#f1f5f9; border:1.5px solid var(--border); border-radius:8px; padding:10px; font-weight:700; font-size:0.92rem; word-break:break-all; margin-bottom:14px;"></div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <button type="button" class="btn btn-primary" id="pdf-share-btn" style="justify-content:center; padding:12px;" onclick="shareCurrentPdfFile()">📤 Teilen / In OneDrive oder Dateien sichern</button>
+      <a id="pdf-download-link" class="btn btn-outline" style="justify-content:center; padding:11px; text-decoration:none;" download="GBU.pdf">⬇️ Direkt herunterladen (.pdf)</a>
+      <button type="button" class="btn btn-light" style="color:var(--muted); justify-content:center;" onclick="closePdfReadyModal()">Schließen</button>
+    </div>
   </div>
 </div>
 
@@ -810,11 +826,26 @@
     return parts.join('_') || 'SVLFG_Baumsicherheitsbeurteilung';
   }
 
+  function syncLiveDocTitle() {
+    const fieldVal = document.getElementById('pdf-name-field').value.trim();
+    const fallback = buildSuggestedPdfName(
+      document.getElementById('datum-field').value,
+      document.getElementById('einsatzort-field').value,
+      'GBU'
+    );
+    const clean = sanitizeFilename(fieldVal || fallback) || DEFAULT_DOC_TITLE;
+    document.title = clean;
+    const titleEl = document.querySelector('title');
+    if (titleEl) titleEl.textContent = clean;
+  }
+
   function autoUpdatePdfName() {
-    if (pdfNameManuallyEdited) return;
-    const datum = document.getElementById('datum-field').value;
-    const ort = document.getElementById('einsatzort-field').value;
-    document.getElementById('pdf-name-field').value = buildSuggestedPdfName(datum, ort, 'GBU');
+    if (!pdfNameManuallyEdited) {
+      const datum = document.getElementById('datum-field').value;
+      const ort = document.getElementById('einsatzort-field').value;
+      document.getElementById('pdf-name-field').value = buildSuggestedPdfName(datum, ort, 'GBU');
+    }
+    syncLiveDocTitle();
   }
 
   function resetAutoPdfName() {
@@ -823,13 +854,25 @@
   }
 
   function applyPdfTitle(nameStr) {
-    const clean = sanitizeFilename(nameStr);
-    document.title = clean || DEFAULT_DOC_TITLE;
+    const clean = sanitizeFilename(nameStr) || DEFAULT_DOC_TITLE;
+    document.title = clean;
+    const titleEl = document.querySelector('title');
+    if (titleEl) titleEl.textContent = clean;
+    const h1 = document.getElementById('main-doc-h1');
+    const sub = document.getElementById('main-doc-sub');
+    if (h1) h1.textContent = clean;
+    if (sub) sub.firstChild.textContent = 'Baumsicherheitsbeurteilung (SVLFG) – Einsatzbezogene Gefährdungsermittlung ';
   }
 
-  window.addEventListener('afterprint', () => {
-    document.title = DEFAULT_DOC_TITLE;
-  });
+  function restoreHeaderAfterPrint() {
+    const h1 = document.getElementById('main-doc-h1');
+    const sub = document.getElementById('main-doc-sub');
+    if (h1) h1.textContent = 'Baumsicherheitsbeurteilung (SVLFG)';
+    if (sub) sub.firstChild.textContent = 'Einsatzbezogene Gefährdungsermittlung & Sammel-GBU ';
+    syncLiveDocTitle();
+  }
+
+  window.addEventListener('afterprint', restoreHeaderAfterPrint);
 
   // Standard-Checks setzen (Basispunkte Personalunterweisung + Ausrüstung & Einsatzort, ohne Fallbereich)
   function applyStandardChecks() {
@@ -907,7 +950,7 @@
       });
 
       pdfNameManuallyEdited = !!draft._pdfNameManuallyEdited;
-      if (!pdfNameManuallyEdited) autoUpdatePdfName();
+      autoUpdatePdfName();
 
       const loadedDauer = draft.dauer || 'Ganzer Tag';
       setDauerValue(loadedDauer);
@@ -1485,7 +1528,7 @@
       }
     });
     pdfNameManuallyEdited = !!(data.pdf_name && data.pdf_name.trim());
-    if (!pdfNameManuallyEdited) autoUpdatePdfName();
+    autoUpdatePdfName();
     const loadedDauer = data.dauer || (data.dauer_ganzer_tag ? 'Ganzer Tag' : 'Ganzer Tag');
     setDauerValue(loadedDauer);
 
@@ -1677,7 +1720,9 @@
       'GBU'
     );
     applyPdfTitle(customName || fallback);
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 150);
   }
 
   function exitBatchPrint() {
@@ -1813,7 +1858,534 @@
 
   function reprintBatch() {
     applyPdfTitle(window._lastBatchPdfTitle || 'Sammel-GBU');
-    window.print();
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  }
+
+
+  // =========================================================================
+  // 100% Offline Pure-JS A4 PDF Generator (kein Server, kein CDN, exakter Dateiname)
+  // =========================================================================
+  let _activePdfBlob = null;
+  let _activePdfFilename = 'GBU.pdf';
+
+  function closePdfReadyModal() {
+    document.getElementById('pdf-ready-modal').style.display = 'none';
+  }
+
+  async function shareCurrentPdfFile() {
+    if (!_activePdfBlob) return;
+    try {
+      const file = new File([_activePdfBlob], _activePdfFilename, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({
+          files: [file],
+          title: _activePdfFilename.replace(/\.pdf$/i, '')
+        });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    // Fallback: Download-Link auslösen
+    const link = document.getElementById('pdf-download-link');
+    if (link) link.click();
+  }
+
+  async function deliverPdfBlob(blob, rawName) {
+    const cleanBase = sanitizeFilename(rawName) || 'SVLFG_Baumsicherheitsbeurteilung';
+    const filename = cleanBase.toLowerCase().endsWith('.pdf') ? cleanBase : (cleanBase + '.pdf');
+
+    if (_activePdfBlob && window._activePdfUrl) {
+      try { URL.revokeObjectURL(window._activePdfUrl); } catch (e) {}
+    }
+    _activePdfBlob = blob;
+    _activePdfFilename = filename;
+    const url = URL.createObjectURL(blob);
+    window._activePdfUrl = url;
+
+    const dlLink = document.getElementById('pdf-download-link');
+    dlLink.href = url;
+    dlLink.setAttribute('download', filename);
+    document.getElementById('pdf-ready-filename').textContent = filename;
+
+    const file = new File([blob], filename, { type: 'application/pdf' });
+    const canNativeShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+    document.getElementById('pdf-share-btn').style.display = canNativeShare ? 'inline-flex' : 'none';
+
+    // Direkt Download-Link anstoßen (funktioniert auf Desktop & vielen mobilen Browsern sofort mit Dateinamen)
+    try {
+      dlLink.click();
+    } catch (e) {}
+
+    // Auf iPadOS (Firefox & Safari) zusätzlich sofort das Teilen-/Sichern-Fenster öffnen oder Modal zeigen
+    if (canNativeShare) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: cleanBase
+        });
+        return;
+      } catch (e) {
+        if (e && e.name === 'AbortError') return;
+      }
+    }
+    document.getElementById('pdf-ready-modal').style.display = 'block';
+  }
+
+  function loadImageAsync(src) {
+    return new Promise((resolve) => {
+      if (!src) { resolve(null); return; }
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const str = String(text || '');
+    if (!str) return ['—'];
+    const paragraphs = str.split(/\r?\n/);
+    const lines = [];
+    paragraphs.forEach(para => {
+      const words = para.split(/\s+/);
+      let line = '';
+      words.forEach(w => {
+        if (!w) return;
+        const test = line ? (line + ' ' + w) : w;
+        if (ctx.measureText(test).width > maxWidth && line) {
+          lines.push(line);
+          line = w;
+        } else {
+          line = test;
+        }
+      });
+      lines.push(line || '');
+    });
+    return lines.length ? lines : ['—'];
+  }
+
+  function createA4PageCanvas() {
+    const c = document.createElement('canvas');
+    c.width = 1240;  // A4 @ 150 DPI
+    c.height = 1754;
+    const cx = c.getContext('2d');
+    cx.fillStyle = '#ffffff';
+    cx.fillRect(0, 0, c.width, c.height);
+    return { canvas: c, ctx: cx };
+  }
+
+  async function renderItemToPages(item, dayIndex, totalDays) {
+    const pages = [];
+    const margin = 56;
+    const contentW = 1240 - margin * 2;
+    const maxY = 1690;
+
+    let { canvas, ctx } = createA4PageCanvas();
+    pages.push(canvas);
+    let y = margin;
+
+    const newPage = (subtitle) => {
+      const p = createA4PageCanvas();
+      canvas = p.canvas;
+      ctx = p.ctx;
+      pages.push(canvas);
+      y = margin;
+      ctx.fillStyle = '#1b4332';
+      ctx.fillRect(margin, y, contentW, 44);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 20px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      ctx.fillText(subtitle, margin + 16, y + 29);
+      y += 58;
+    };
+
+    const ensureSpace = (neededH, contTitle) => {
+      if (y + neededH > maxY) {
+        newPage(contTitle || 'Baumsicherheitsbeurteilung (SVLFG) – Fortsetzung');
+      }
+    };
+
+    const drawSectionBox = (title, drawFn) => {
+      // Measure pass or fixed dynamic layout
+      ensureSpace(110, `Baumsicherheitsbeurteilung (SVLFG) – ${item.einsatzort || ''} (Fortsetzung)`);
+      const startY = y;
+      // Header bar
+      ctx.fillStyle = '#d8f3dc';
+      ctx.fillRect(margin, y, contentW, 34);
+      ctx.fillStyle = '#1b4332';
+      ctx.font = 'bold 19px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      ctx.fillText(title, margin + 12, y + 24);
+      y += 44;
+
+      drawFn();
+
+      y += 8;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(margin, startY, contentW, y - startY);
+      y += 14;
+    };
+
+    const drawKeyVal = (label, valText) => {
+      ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      const labelW = ctx.measureText(label + ' ').width;
+      ctx.font = '17px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      const firstLineMax = Math.max(200, contentW - 24 - labelW);
+      const allLines = wrapCanvasText(ctx, valText || '—', contentW - 24);
+
+      // Re-wrap cleanly if first line fits next to label
+      const words = String(valText || '—').replace(/\r?\n/g, ' / ').split(/\s+/);
+      let firstLine = '';
+      let idx = 0;
+      while (idx < words.length) {
+        const cand = firstLine ? (firstLine + ' ' + words[idx]) : words[idx];
+        if (ctx.measureText(cand).width <= firstLineMax) {
+          firstLine = cand;
+          idx++;
+        } else {
+          break;
+        }
+      }
+      const restWords = words.slice(idx).join(' ');
+      const restLines = restWords ? wrapCanvasText(ctx, restWords, contentW - 24) : [];
+
+      ensureSpace(26 + restLines.length * 23);
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 17px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      ctx.fillText(label, margin + 12, y + 18);
+      ctx.font = '17px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+      ctx.fillText(firstLine || '—', margin + 12 + labelW + 4, y + 18);
+      y += 24;
+
+      restLines.forEach(ln => {
+        ensureSpace(24);
+        ctx.fillText(ln, margin + 12, y + 18);
+        y += 23;
+      });
+    };
+
+    const labelsMap = {
+      verf_skt: 'Seilklettertechnik (SKT)', verf_wab: 'Hubarbeitsbühne (WAB)', verf_kran: 'Einsatz von Kranen',
+      team_bespr: 'Arbeitsauftrag besprochen', team_einget: 'Personal eingeteilt',
+      team_komm: 'Kommunikation abgesprochen', team_boden: 'Bodenperson / Sicherungsposten',
+      team_eignung: 'Gesundheitl. Eignung & Erfahrung',
+      arb_pflege: 'Kronenpflege', arb_totholz: 'Totholzentnahme', arb_einkuerz: 'Kroneneinkürzung',
+      arb_lichtraum: 'Lichtraumprofil', arb_sicherung: 'Kronensicherung', arb_faellung: 'Fällung',
+      arb_abseil: 'Fällung m. Abseiltechnik', arb_kran: 'Fällung m. Kran',
+      aus_psa: 'PSA vollständig & geprüft', aus_2skt: 'Zwei Kletterausrüstungen', aus_abseil: 'Abseilausrüstung geprüft',
+      aus_rettung: 'Rettungsmaterial bereit', aus_masch: 'Maschinen & Sägen geprüft', aus_eh: 'Erste-Hilfe-Material vor Ort',
+      aus_absperr: 'Verkehrssicherung / Absperrung', ort_wetter: 'Witterung geeignet', ort_strom: 'Stromleitungen beachtet',
+      ort_fall: 'Fallbereich frei', ort_notruf: 'Notruf & Ruf-/Sichtkontakt',
+      w_normal: 'Normalbaum', w_vor: 'Vorhänger', w_rueck: 'Rückhänger', w_seit: 'Seithänger', w_kipp: 'Angekippt',
+      u_bodenriss: 'Bodenrisse', u_wurzel: 'Wurzelverletzung', s_defekt: 'Risse / Wülste / Beulen',
+      s_pilz: 'Pilzfruchtkörper', s_faul: 'Faulstellen / Höhlungen', s_rinde: 'Abgestorbene Rinde',
+      k_vital: 'Vitalität eingeschränkt', k_totholz: 'Totholz', k_zwiesel: 'Druckzwiesel',
+      k_ausbruch: 'Ausbrüche / Sturmschaden', k_insekt: 'Insektennester', k_kapp: 'Kappung / alte Sicherung'
+    };
+    const checkedList = (keys) => keys.filter(k => item[k]).map(k => '✓ ' + labelsMap[k]).join('   |   ') || '—';
+
+    // Top Document Header
+    ctx.fillStyle = '#1b4332';
+    ctx.fillRect(margin, y, contentW, 84);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 25px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+    const mainTitle = totalDays > 1
+      ? `Baumsicherheitsbeurteilung (SVLFG) – Tag ${dayIndex + 1} von ${totalDays}`
+      : 'Baumsicherheitsbeurteilung (SVLFG)';
+    ctx.fillText(mainTitle, margin + 18, y + 34);
+
+    ctx.font = '18px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+    ctx.fillText(`Einsatzort: ${item.einsatzort || '—'}`, margin + 18, y + 64);
+
+    const datumStr = `Datum: ${item.datum || '—'}  |  Dauer: ${item.dauer || 'Ganzer Tag'}`;
+    const dW = ctx.measureText(datumStr).width;
+    ctx.fillText(datumStr, margin + contentW - 18 - dW, y + 64);
+    y += 100;
+
+    // 1. Einsatzdaten & Personal
+    drawSectionBox('1. Einsatzdaten, Verfahren & Personal', () => {
+      drawKeyVal('Arbeitsverfahren:', checkedList(['verf_skt', 'verf_wab', 'verf_kran']));
+      drawKeyVal('Aufsichtsführende Person:', item.aufsicht || '—');
+      drawKeyVal('Rettungspunkt / Zufahrt:', item.rettungspunkt || '—');
+
+      const team = [];
+      for (let i = 1; i <= 4; i++) {
+        if (item[`p_name_${i}`]) {
+          const quals = [];
+          if (item[`p_as1_${i}`]) quals.push('AS-Baum I');
+          if (item[`p_as2_${i}`]) quals.push('AS-Baum II');
+          if (item[`p_skta_${i}`]) quals.push('SKT A');
+          if (item[`p_sktb_${i}`]) quals.push('SKT B/K');
+          team.push(`${item[`p_name_${i}`]} (${quals.join(', ') || 'ohne Zusatz'})`);
+        }
+      }
+      drawKeyVal('Eingesetztes Personal:', team.join('   |   ') || '—');
+      drawKeyVal('Unterweisung & Einteilung:', checkedList(['team_bespr', 'team_einget', 'team_komm', 'team_boden', 'team_eignung']));
+    });
+
+    // 2. Arbeiten & Ausrüstung
+    drawSectionBox('2. Durchzuführende Arbeiten, Ausrüstung & Rettungskette', () => {
+      const arbText = checkedList(['arb_pflege', 'arb_totholz', 'arb_einkuerz', 'arb_lichtraum', 'arb_sicherung', 'arb_faellung', 'arb_abseil', 'arb_kran']);
+      drawKeyVal('Arbeiten:', item.arb_sonst ? `${arbText}  |  Sonstiges: ${item.arb_sonst}` : arbText);
+      drawKeyVal('Ausrüstung & Einsatzort:', checkedList(['aus_psa', 'aus_masch', 'aus_eh', 'aus_absperr', 'ort_wetter', 'ort_strom', 'ort_fall', 'ort_notruf', 'aus_2skt', 'aus_abseil', 'aus_rettung']));
+    });
+
+    // 3. Baumbezogene Gefahren
+    drawSectionBox(`3. Baumbezogene Gefahren (${item.modus === 'sammel' ? 'Sammel-GBU' : 'Einzelbaum'})`, () => {
+      drawKeyVal('Baumart(en) / Maße:', `${item.baumart || '—'}   |   Höhe: ${item.baumhoehe || '—'}   |   Stamm-Ø: ${item.bhd || '—'}`);
+      drawKeyVal('Wuchsform / Stand:', checkedList(['w_normal', 'w_vor', 'w_rueck', 'w_seit', 'w_kipp']));
+      drawKeyVal('Umfeld & Stamm:', checkedList(['u_bodenriss', 'u_wurzel', 's_defekt', 's_pilz', 's_faul', 's_rinde']));
+      drawKeyVal('Baumkrone:', checkedList(['k_vital', 'k_totholz', 'k_zwiesel', 'k_ausbruch', 'k_insekt', 'k_kapp']));
+
+      const outliers = (item.outliers || []).filter(o => o.nr || o.schaden || o.mass);
+      if (outliers.length) {
+        const outText = outliers.map(o => `Baum ${o.nr || '-'}: ${o.schaden || '-'} → ${o.mass || '-'}`).join('   |   ');
+        drawKeyVal('Auffällige Einzelbäume:', outText);
+      }
+      if (item.bemerkungen && item.bemerkungen.trim()) {
+        drawKeyVal('Bemerkungen:', item.bemerkungen.trim());
+      }
+    });
+
+    // 4. Fotodokumentation (falls vorhanden)
+    const photos = item.photos || [];
+    if (photos.length) {
+      const loadedImgs = await Promise.all(photos.map(p => loadImageAsync(p.src)));
+      const validPhotos = photos.map((p, idx) => ({ img: loadedImgs[idx], caption: p.caption || '' })).filter(x => x.img);
+
+      if (validPhotos.length) {
+        const cols = 3;
+        const gap = 14;
+        const boxW = Math.floor((contentW - 24 - gap * (cols - 1)) / cols);
+        const imgH = 195;
+        const boxH = imgH + 34;
+
+        ensureSpace(boxH + 60, `Baumsicherheitsbeurteilung (SVLFG) – Fotodokumentation`);
+        drawSectionBox('4. Fotodokumentation', () => {
+          for (let i = 0; i < validPhotos.length; i += cols) {
+            ensureSpace(boxH + 10);
+            const rowItems = validPhotos.slice(i, i + cols);
+            rowItems.forEach((vp, cIdx) => {
+              const bx = margin + 12 + cIdx * (boxW + gap);
+              ctx.strokeStyle = '#cbd5e1';
+              ctx.lineWidth = 1.5;
+              ctx.strokeRect(bx, y, boxW, boxH);
+
+              // Fit image inside box keeping aspect ratio
+              const scale = Math.min((boxW - 8) / vp.img.width, (imgH - 8) / vp.img.height);
+              const dw = vp.img.width * scale;
+              const dh = vp.img.height * scale;
+              const dx = bx + (boxW - dw) / 2;
+              const dy = y + (imgH - dh) / 2;
+              ctx.drawImage(vp.img, dx, dy, dw, dh);
+
+              ctx.fillStyle = '#334155';
+              ctx.font = '14px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+              const cap = vp.caption ? vp.caption.slice(0, 38) : `Foto ${i + cIdx + 1}`;
+              ctx.fillText(cap, bx + 8, y + imgH + 22);
+            });
+            y += boxH + 12;
+          }
+        });
+      }
+    }
+
+    // 5. Freigabe & Unterschrift
+    const sigImg = await loadImageAsync(item.sig);
+    ensureSpace(165, `Baumsicherheitsbeurteilung (SVLFG) – Freigabe`);
+    drawSectionBox('Freigabe & Unterschrift', () => {
+      const freigabeText = item.freigabe_ja
+        ? 'JA – Arbeiten können sicher durchgeführt werden'
+        : (item.freigabe_nein ? 'NEIN – Arbeiten stoppen / eingehende Untersuchung' : '—');
+      drawKeyVal('Freigabe-Entscheidung:', freigabeText);
+      drawKeyVal('Ort, Datum:', item.ort_datum || item.datum || '—');
+      drawKeyVal('Verantwortlicher:', item.verantwortlicher || '—');
+
+      if (sigImg) {
+        const sigBoxY = y - 78;
+        const sigBoxX = margin + contentW - 310;
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sigBoxX, sigBoxY, 290, 86);
+        ctx.drawImage(sigImg, sigBoxX + 6, sigBoxY + 4, 278, 64);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '13px -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif';
+        ctx.fillText('Unterschrift Verantwortlicher', sigBoxX + 55, sigBoxY + 81);
+      }
+    });
+
+    return pages;
+  }
+
+  function buildPdfBlobFromCanvases(pageCanvases) {
+    // Convert each A4 canvas (1240 x 1754) to JPEG binary and build valid PDF 1.4
+    const jpegPages = pageCanvases.map(c => {
+      const dataUrl = c.toDataURL('image/jpeg', 0.85);
+      const b64 = dataUrl.split(',')[1];
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { bytes, width: c.width, height: c.height };
+    });
+
+    // A4 points: 595.28 x 841.89
+    const pageW = 595.28;
+    const pageH = 841.89;
+
+    const encoder = new TextEncoder();
+    const chunks = [];
+    let byteLen = 0;
+    const offsets = [0]; // obj 0 is free
+
+    const pushStr = (s) => {
+      const b = encoder.encode(s);
+      chunks.push(b);
+      byteLen += b.length;
+    };
+    const pushBytes = (b) => {
+      chunks.push(b);
+      byteLen += b.length;
+    };
+
+    pushStr('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+
+    // Object numbering:
+    // 1: Catalog
+    // 2: Pages
+    // For each page i (0..N-1):
+    //   pageObj = 3 + i*3
+    //   contentObj = 4 + i*3
+    //   imgObj = 5 + i*3
+    const n = jpegPages.length;
+    const kidsRefs = [];
+    for (let i = 0; i < n; i++) kidsRefs.push(`${3 + i * 3} 0 R`);
+
+    // Obj 1: Catalog
+    offsets[1] = byteLen;
+    pushStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+
+    // Obj 2: Pages
+    offsets[2] = byteLen;
+    pushStr(`2 0 obj\n<< /Type /Pages /Kids [ ${kidsRefs.join(' ')} ] /Count ${n} >>\nendobj\n`);
+
+    for (let i = 0; i < n; i++) {
+      const pg = jpegPages[i];
+      const pageObjId = 3 + i * 3;
+      const contentObjId = 4 + i * 3;
+      const imgObjId = 5 + i * 3;
+      const imgName = `Im${i + 1}`;
+
+      const contentStream = `q\n${pageW.toFixed(2)} 0 0 ${pageH.toFixed(2)} 0 0 cm\n/${imgName} Do\nQ\n`;
+      const contentBytes = encoder.encode(contentStream);
+
+      // Page Object
+      offsets[pageObjId] = byteLen;
+      pushStr(
+        `${pageObjId} 0 obj\n` +
+        `<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 ${pageW.toFixed(2)} ${pageH.toFixed(2)} ] ` +
+        `/Resources << /XObject << /${imgName} ${imgObjId} 0 R >> >> ` +
+        `/Contents ${contentObjId} 0 R >>\nendobj\n`
+      );
+
+      // Content Stream Object
+      offsets[contentObjId] = byteLen;
+      pushStr(`${contentObjId} 0 obj\n<< /Length ${contentBytes.length} >>\nstream\n`);
+      pushBytes(contentBytes);
+      pushStr('\nendstream\nendobj\n');
+
+      // JPEG Image XObject
+      offsets[imgObjId] = byteLen;
+      pushStr(
+        `${imgObjId} 0 obj\n` +
+        `<< /Type /XObject /Subtype /Image /Width ${pg.width} /Height ${pg.height} ` +
+        `/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${pg.bytes.length} >>\nstream\n`
+      );
+      pushBytes(pg.bytes);
+      pushStr('\nendstream\nendobj\n');
+    }
+
+    const xrefStart = byteLen;
+    const totalObjs = 3 + n * 3;
+    pushStr(`xref\n0 ${totalObjs}\n`);
+    pushStr('0000000000 65535 f \n');
+    for (let id = 1; id < totalObjs; id++) {
+      const offStr = String(offsets[id]).padStart(10, '0');
+      pushStr(`${offStr} 00000 n \n`);
+    }
+
+    pushStr(
+      `trailer\n<< /Size ${totalObjs} /Root 1 0 R >>\n` +
+      `startxref\n${xrefStart}\n%%EOF\n`
+    );
+
+    return new Blob(chunks, { type: 'application/pdf' });
+  }
+
+  async function downloadSinglePdf() {
+    const btn = document.getElementById('direct-pdf-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Erstelle PDF…';
+
+    try {
+      const item = collectData();
+      const pages = await renderItemToPages(item, 0, 1);
+      const blob = buildPdfBlobFromCanvases(pages);
+
+      const customName = document.getElementById('pdf-name-field').value.trim();
+      const fallback = buildSuggestedPdfName(
+        document.getElementById('datum-field').value,
+        document.getElementById('einsatzort-field').value,
+        'GBU'
+      );
+      await deliverPdfBlob(blob, customName || fallback);
+    } catch (err) {
+      alert('Fehler beim Erzeugen der PDF-Datei: ' + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  }
+
+  async function downloadSelectedBatchPdf() {
+    if (selectedIndices.size === 0) {
+      alert('Bitte wählen Sie mindestens einen Eintrag per Häkchen aus.');
+      return;
+    }
+    const btn = document.getElementById('batch-pdf-btn');
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '⏳ Erstelle Sammel-PDF…';
+
+    try {
+      const list = getArchive();
+      const chosen = Array.from(selectedIndices)
+        .map(i => list[i])
+        .filter(Boolean)
+        .sort((a, b) => (a.datum || '').localeCompare(b.datum || ''));
+
+      const allPages = [];
+      for (let i = 0; i < chosen.length; i++) {
+        const dayPages = await renderItemToPages(chosen[i], i, chosen.length);
+        allPages.push(...dayPages);
+      }
+
+      const blob = buildPdfBlobFromCanvases(allPages);
+      const batchNameInput = document.getElementById('batch-pdf-name');
+      const chosenTitle = (batchNameInput && batchNameInput.value.trim())
+        ? batchNameInput.value.trim()
+        : buildSuggestedPdfName(chosen[0].datum || '', chosen[0].einsatzort || '', 'Sammel-GBU');
+
+      closeArchive();
+      await deliverPdfBlob(blob, chosenTitle);
+    } catch (err) {
+      alert('Fehler beim Erzeugen des Sammel-PDFs: ' + (err && err.message ? err.message : err));
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
   }
 
   const formRootEl = document.getElementById('form-root');
