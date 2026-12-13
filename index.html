@@ -455,7 +455,7 @@
 <div id="batch-exit-bar" class="no-print">
   <span>Sammel-PDF-Ansicht (<span id="batch-count-lbl">0</span> Tage geladen)</span>
   <div style="display:flex; gap:8px;">
-    <button class="btn btn-light" onclick="window.print()">Erneut drucken / PDF</button>
+    <button class="btn btn-light" onclick="reprintBatch()">Erneut drucken / PDF</button>
     <button class="btn btn-outline" onclick="exitBatchPrint()">Zurück zum Formular</button>
   </div>
 </div>
@@ -478,13 +478,13 @@
       <div>
         <label class="field-label">Einsatzort / Baustelle</label>
         <div class="input-with-btn">
-          <input type="text" data-field="einsatzort" id="einsatzort-field" placeholder="Straße, Ort / Objekt">
+          <input type="text" data-field="einsatzort" id="einsatzort-field" placeholder="Kunde / Straße, Ort / Objekt" oninput="autoUpdatePdfName()">
           <button type="button" class="btn btn-info no-print" id="gps-einsatzort-btn" onclick="fillLocationGPS('einsatzort')">📍 Straße</button>
         </div>
       </div>
       <div>
         <label class="field-label">Datum</label>
-        <input type="date" data-field="datum" id="datum-field">
+        <input type="date" data-field="datum" id="datum-field" onchange="autoUpdatePdfName()">
       </div>
       <div>
         <label class="field-label">Dauer</label>
@@ -518,6 +518,13 @@
           <input type="text" data-field="rettungspunkt" id="rettungspunkt-field" placeholder="Zufahrt, Hausnummer, GPS/RP">
           <button type="button" class="btn btn-info no-print" id="gps-rp-btn" onclick="fillLocationGPS('rettungspunkt')">📍 GPS</button>
         </div>
+      </div>
+    </div>
+    <div style="margin-top:10px;" class="no-print">
+      <label class="field-label">Kunde / Projekt &amp; PDF-Dateiname (wird automatisch vorgeschlagen, änderbar)</label>
+      <div class="input-with-btn">
+        <input type="text" data-field="pdf_name" id="pdf-name-field" placeholder="z. B. GBU_2026-12-13_Mueller_Hauptstr-12" oninput="pdfNameManuallyEdited = true;">
+        <button type="button" class="btn btn-outline" style="padding:0 10px; font-size:0.82rem;" onclick="resetAutoPdfName()" title="Automatisch aus Datum &amp; Einsatzort neu bilden">↻ Auto</button>
       </div>
     </div>
   </div>
@@ -747,11 +754,17 @@
     <p style="font-size:0.82rem; color:#64748b; margin-top:0;">
       <strong>Mehrtagesbaustelle:</strong> Speichern Sie jeden Tag zuerst unten über <em>„Im Tablet speichern“</em>. Haken Sie danach hier links alle Tage der Baustelle an und tippen Sie auf <strong>„Ausgewählte als Sammel-PDF“</strong>.
     </p>
-    <div class="archive-toolbar" id="archive-toolbar" style="display:none;">
-      <span style="font-size:0.88rem; font-weight:600; color:var(--primary);" id="sel-info">0 ausgewählt</span>
-      <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-outline" style="padding:7px 11px; font-size:0.82rem;" onclick="toggleSelectAll()">Alle an-/abwählen</button>
-        <button class="btn btn-primary" style="padding:7px 12px; font-size:0.85rem;" onclick="printSelectedBatch()">Ausgewählte als Sammel-PDF</button>
+    <div class="archive-toolbar" id="archive-toolbar" style="display:none; flex-direction:column; align-items:stretch;">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+        <span style="font-size:0.88rem; font-weight:600; color:var(--primary);" id="sel-info">0 ausgewählt</span>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-outline" style="padding:7px 11px; font-size:0.82rem;" onclick="toggleSelectAll()">Alle an-/abwählen</button>
+          <button class="btn btn-primary" style="padding:7px 12px; font-size:0.85rem;" onclick="printSelectedBatch()">Ausgewählte als Sammel-PDF</button>
+        </div>
+      </div>
+      <div style="margin-top:8px;">
+        <label class="field-label" style="margin-bottom:3px;">Dateiname für Sammel-PDF:</label>
+        <input type="text" id="batch-pdf-name" placeholder="z. B. Sammel-GBU_Baustelle-Musterstr" style="padding:7px 10px; font-size:0.88rem;">
       </div>
     </div>
     <div id="archive-list"></div>
@@ -765,6 +778,50 @@
   let currentPhotos = [];
   let selectedIndices = new Set();
   let isUnsavedFolgetag = false;
+  let pdfNameManuallyEdited = false;
+  const DEFAULT_DOC_TITLE = document.title;
+
+  function sanitizeFilename(str) {
+    return (str || '')
+      .trim()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue')
+      .replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue')
+      .replace(/ß/g, 'ss')
+      .replace(/[\/:*?"<>|,;]+/g, '_')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_|_$/g, '');
+  }
+
+  function buildSuggestedPdfName(datum, ort, prefix = 'GBU') {
+    const cleanDatum = (datum || '').trim();
+    const cleanOrt = sanitizeFilename(ort);
+    const parts = [prefix];
+    if (cleanDatum) parts.push(cleanDatum);
+    if (cleanOrt) parts.push(cleanOrt);
+    return parts.join('_') || 'SVLFG_Baumsicherheitsbeurteilung';
+  }
+
+  function autoUpdatePdfName() {
+    if (pdfNameManuallyEdited) return;
+    const datum = document.getElementById('datum-field').value;
+    const ort = document.getElementById('einsatzort-field').value;
+    document.getElementById('pdf-name-field').value = buildSuggestedPdfName(datum, ort, 'GBU');
+  }
+
+  function resetAutoPdfName() {
+    pdfNameManuallyEdited = false;
+    autoUpdatePdfName();
+  }
+
+  function applyPdfTitle(nameStr) {
+    const clean = sanitizeFilename(nameStr);
+    document.title = clean || DEFAULT_DOC_TITLE;
+  }
+
+  window.addEventListener('afterprint', () => {
+    document.title = DEFAULT_DOC_TITLE;
+  });
 
   // Dauer Quick-Select logic
   function setDauerValue(val) {
@@ -1076,6 +1133,7 @@
         if (target === 'einsatzort') {
           if (fullAddress) {
             document.getElementById('einsatzort-field').value = fullAddress;
+            autoUpdatePdfName();
           } else {
             alert('Straßenname konnte für diese Position nicht aufgelöst werden (z. B. ohne Internetverbindung oder abseits von Straßen).');
           }
@@ -1287,6 +1345,8 @@
         else el.value = data[key];
       }
     });
+    pdfNameManuallyEdited = !!(data.pdf_name && data.pdf_name.trim());
+    if (!pdfNameManuallyEdited) autoUpdatePdfName();
     const loadedDauer = data.dauer || (data.dauer_ganzer_tag ? 'Ganzer Tag' : 'Ganzer Tag');
     setDauerValue(loadedDauer);
 
@@ -1307,6 +1367,10 @@
 
     if (modeType === 'folgetag') {
       document.getElementById('datum-field').valueAsDate = new Date();
+    pdfNameManuallyEdited = false;
+    autoUpdatePdfName();
+      pdfNameManuallyEdited = false;
+      autoUpdatePdfName();
       insertFolgetagText();
       isUnsavedFolgetag = true;
     } else {
@@ -1357,6 +1421,21 @@
     }
     toolbar.style.display = 'flex';
     document.getElementById('sel-info').textContent = `${selectedIndices.size} ausgewählt`;
+    const batchInput = document.getElementById('batch-pdf-name');
+    if (batchInput) {
+      const selItems = Array.from(selectedIndices).map(i => list[i]).filter(Boolean).sort((a, b) => (a.datum || '').localeCompare(b.datum || ''));
+      if (selItems.length) {
+        const first = selItems[0];
+        const last = selItems[selItems.length - 1];
+        const dateSpan = (first.datum && last.datum && first.datum !== last.datum)
+          ? `${first.datum}_bis_${last.datum}`
+          : (first.datum || '');
+        const ort = first.einsatzort || '';
+        batchInput.value = buildSuggestedPdfName(dateSpan, ort, 'Sammel-GBU');
+      } else {
+        batchInput.value = '';
+      }
+    }
 
     container.innerHTML = list.map((item, idx) => {
       const photoBadge = (item.photos && item.photos.length) ? ` | ${item.photos.length} Foto(s)` : '';
@@ -1425,6 +1504,8 @@
     setDauerValue('Ganzer Tag');
     refreshTeamDropdowns();
     document.getElementById('datum-field').valueAsDate = new Date();
+    pdfNameManuallyEdited = false;
+    autoUpdatePdfName();
     document.getElementById('folgetag-banner').style.display = 'none';
     setMode('einzel');
     document.getElementById('outliers-list').innerHTML = '';
@@ -1437,6 +1518,13 @@
   // Single Print
   function printSingle() {
     exitBatchPrint();
+    const customName = document.getElementById('pdf-name-field').value.trim();
+    const fallback = buildSuggestedPdfName(
+      document.getElementById('datum-field').value,
+      document.getElementById('einsatzort-field').value,
+      'GBU'
+    );
+    applyPdfTitle(customName || fallback);
     window.print();
   }
 
@@ -1557,13 +1645,26 @@
     const container = document.getElementById('batch-print-container');
     container.innerHTML = html;
     document.getElementById('batch-count-lbl').textContent = chosen.length;
+    const batchNameInput = document.getElementById('batch-pdf-name');
+    const chosenTitle = (batchNameInput && batchNameInput.value.trim())
+      ? batchNameInput.value.trim()
+      : buildSuggestedPdfName(chosen[0].datum || '', chosen[0].einsatzort || '', 'Sammel-GBU');
+    window._lastBatchPdfTitle = chosenTitle;
+
     closeArchive();
     document.body.classList.add('batch-printing');
     setTimeout(() => {
+      applyPdfTitle(chosenTitle);
       window.print();
     }, 350);
   }
 
+  function reprintBatch() {
+    applyPdfTitle(window._lastBatchPdfTitle || 'Sammel-GBU');
+    window.print();
+  }
+
+  autoUpdatePdfName();
   refreshTeamDropdowns();
   updateCount();
 </script>
