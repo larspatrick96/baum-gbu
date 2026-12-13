@@ -831,12 +831,12 @@
     document.title = DEFAULT_DOC_TITLE;
   });
 
-  // Standard-Checks setzen (Basispunkte Personalunterweisung + Ausrüstung & Einsatzort)
+  // Standard-Checks setzen (Basispunkte Personalunterweisung + Ausrüstung & Einsatzort, ohne Fallbereich)
   function applyStandardChecks() {
     const standardFields = [
       'team_bespr', 'team_einget', 'team_komm', 'team_boden', 'team_eignung',
       'aus_psa', 'aus_masch', 'aus_eh', 'aus_absperr',
-      'ort_wetter', 'ort_strom', 'ort_fall', 'ort_notruf'
+      'ort_wetter', 'ort_strom', 'ort_notruf'
     ];
     standardFields.forEach(key => {
       const el = document.querySelector(`[data-field="${key}"]`);
