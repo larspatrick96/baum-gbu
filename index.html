@@ -92,11 +92,11 @@
   .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
   .grid-einsatz {
     display: grid;
-    grid-template-columns: minmax(220px, 1.55fr) minmax(130px, 0.85fr) minmax(145px, 1fr);
+    grid-template-columns: minmax(220px, 1.45fr) minmax(135px, 0.85fr) minmax(210px, 1.2fr);
     gap: 10px;
   }
   .grid-einsatz > div, .grid-2 > div, .grid-3 > div { min-width: 0; }
-  @media (max-width: 600px) {
+  @media (max-width: 680px) {
     .grid-einsatz { grid-template-columns: 1fr; }
   }
   label.field-label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
@@ -145,14 +145,33 @@
     accent-color: var(--primary);
     flex-shrink: 0;
   }
-  .dauer-toggle {
-    width: 100%;
-    min-height: 41px;
-    margin: 0;
-    background: #fff;
-    border: 1.5px solid var(--border);
-    font-weight: 600;
+  /* Dauer Quick-Pills */
+  .dauer-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
   }
+  .dauer-pill {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding: 6px 9px;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    background: #f8fafc;
+    color: var(--text);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .dauer-pill.active {
+    background: var(--accent);
+    border-color: var(--primary);
+    color: var(--primary);
+  }
+  .dauer-print-text { display: none; font-weight: 600; font-size: 0.95rem; padding: 8px 0; }
   .mode-switch { display: flex; gap: 10px; margin-bottom: 14px; }
   .mode-btn {
     flex: 1;
@@ -410,6 +429,7 @@
     .photo-card img { height: 150px; }
     .pers-select { display: none !important; }
     .pers-print-name { display: inline !important; }
+    .dauer-print-text { display: block !important; }
 
     body.batch-printing #form-root { display: none !important; }
     body.batch-printing #batch-print-container { display: block !important; max-width: 100%; padding: 0; }
@@ -468,9 +488,18 @@
       </div>
       <div>
         <label class="field-label">Dauer</label>
-        <label class="check-item dauer-toggle">
-          <input type="checkbox" data-field="dauer_ganzer_tag" id="dauer-ganzer-tag"> Ganzer Tag
-        </label>
+        <input type="hidden" data-field="dauer" id="dauer-field" value="Ganzer Tag">
+        <div class="dauer-pills no-print" id="dauer-pills">
+          <button type="button" class="dauer-pill active" data-val="Ganzer Tag" onclick="selectDauer('Ganzer Tag', this)" style="flex: 1 1 auto;">Ganzer Tag</button>
+          <button type="button" class="dauer-pill" id="dauer-custom-btn" onclick="toggleCustomDauer()" title="Eigene Zeit / Stunden eingeben" style="flex: 0 0 44px;">✎</button>
+        </div>
+        <div id="dauer-custom-wrap" class="no-print" style="display:none; margin-top:6px;">
+          <div class="input-with-btn">
+            <input type="text" id="dauer-custom-input" placeholder="z. B. 5 Std. oder 08:00–12:30" oninput="onCustomDauerInput(this.value)">
+            <button type="button" class="btn btn-outline" style="padding:0 10px;" onclick="closeCustomDauer()">✓</button>
+          </div>
+        </div>
+        <div class="dauer-print-text" id="dauer-print-text">Ganzer Tag</div>
       </div>
     </div>
     <div class="grid-2" style="margin-top:10px;">
@@ -736,6 +765,73 @@
   let currentPhotos = [];
   let selectedIndices = new Set();
   let isUnsavedFolgetag = false;
+
+  // Dauer Quick-Select logic
+  function setDauerValue(val) {
+    const cleanVal = (val && val.trim()) ? val.trim() : 'Ganzer Tag';
+    document.getElementById('dauer-field').value = cleanVal;
+    document.getElementById('dauer-print-text').textContent = cleanVal;
+
+    const pills = document.querySelectorAll('#dauer-pills .dauer-pill[data-val]');
+    let matched = false;
+    pills.forEach(btn => {
+      const isMatch = btn.getAttribute('data-val') === cleanVal;
+      btn.classList.toggle('active', isMatch);
+      if (isMatch) matched = true;
+    });
+
+    const customBtn = document.getElementById('dauer-custom-btn');
+    const customWrap = document.getElementById('dauer-custom-wrap');
+    const customInp = document.getElementById('dauer-custom-input');
+
+    if (!matched) {
+      customBtn.classList.add('active');
+      customBtn.textContent = cleanVal;
+      customInp.value = cleanVal;
+    } else {
+      customBtn.classList.remove('active');
+      customBtn.textContent = '✎';
+      customWrap.style.display = 'none';
+    }
+  }
+
+  function selectDauer(val, btnEl) {
+    setDauerValue(val);
+    document.getElementById('dauer-custom-wrap').style.display = 'none';
+  }
+
+  function toggleCustomDauer() {
+    const wrap = document.getElementById('dauer-custom-wrap');
+    const inp = document.getElementById('dauer-custom-input');
+    const isHidden = wrap.style.display === 'none';
+    if (isHidden) {
+      wrap.style.display = 'block';
+      const current = document.getElementById('dauer-field').value;
+      inp.value = (current && current !== 'Ganzer Tag') ? current : '';
+      inp.focus();
+    } else {
+      wrap.style.display = 'none';
+    }
+  }
+
+  function onCustomDauerInput(val) {
+    const trimmed = val.trim();
+    const display = trimmed || 'Ganzer Tag';
+    document.getElementById('dauer-field').value = display;
+    document.getElementById('dauer-print-text').textContent = display;
+    document.querySelectorAll('#dauer-pills .dauer-pill[data-val]').forEach(b => b.classList.remove('active'));
+    const customBtn = document.getElementById('dauer-custom-btn');
+    if (trimmed) {
+      customBtn.classList.add('active');
+      customBtn.textContent = trimmed;
+    } else {
+      setDauerValue('Ganzer Tag');
+    }
+  }
+
+  function closeCustomDauer() {
+    document.getElementById('dauer-custom-wrap').style.display = 'none';
+  }
 
   function getTeamPresets() {
     try {
@@ -1192,10 +1288,9 @@
         else el.value = data[key];
       }
     });
-    // Abwärtskompatibilität falls älterer Eintrag noch Text in "dauer" hatte
-    if (!('dauer_ganzer_tag' in data) && data.dauer && /ganz/i.test(data.dauer)) {
-      document.getElementById('dauer-ganzer-tag').checked = true;
-    }
+    const loadedDauer = data.dauer || (data.dauer_ganzer_tag ? 'Ganzer Tag' : 'Ganzer Tag');
+    setDauerValue(loadedDauer);
+
     refreshTeamDropdowns();
     setMode(data.modus || 'einzel');
     const list = document.getElementById('outliers-list');
@@ -1266,6 +1361,7 @@
 
     container.innerHTML = list.map((item, idx) => {
       const photoBadge = (item.photos && item.photos.length) ? ` | ${item.photos.length} Foto(s)` : '';
+      const dauerBadge = item.dauer ? ` | ${item.dauer}` : '';
       const checked = selectedIndices.has(idx);
       return `
       <div class="archive-item ${checked ? 'selected' : ''}">
@@ -1273,7 +1369,7 @@
           <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSelectItem(${idx}, this.checked)">
           <div>
             <strong>${item.einsatzort || 'Ohne Einsatzort'}</strong><br>
-            <small style="color:#64748b;">Datum: ${item.datum || '-'} | ${item.baumart || '-'}${photoBadge}</small>
+            <small style="color:#64748b;">Datum: ${item.datum || '-'}${dauerBadge} | ${item.baumart || '-'}${photoBadge}</small>
           </div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1325,8 +1421,9 @@
     isUnsavedFolgetag = false;
     document.querySelectorAll('[data-field]').forEach(el => {
       if (el.type === 'checkbox') el.checked = false;
-      else if (el.id !== 'modus-field') el.value = '';
+      else if (el.id !== 'modus-field' && el.id !== 'dauer-field') el.value = '';
     });
+    setDauerValue('Ganzer Tag');
     refreshTeamDropdowns();
     document.getElementById('datum-field').valueAsDate = new Date();
     document.getElementById('folgetag-banner').style.display = 'none';
@@ -1395,7 +1492,7 @@
       }
       const outliers = (item.outliers || []).filter(o => o.nr || o.schaden || o.mass);
       const photos = item.photos || [];
-      const dauerText = item.dauer_ganzer_tag ? '✓ Ganzer Tag' : (item.dauer || '—');
+      const dauerText = item.dauer || (item.dauer_ganzer_tag ? 'Ganzer Tag' : '—');
 
       return `
         <div class="batch-doc">
