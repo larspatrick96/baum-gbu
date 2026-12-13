@@ -444,7 +444,7 @@
 <header>
   <div>
     <h1>Baumsicherheitsbeurteilung (SVLFG)</h1>
-    <p>Einsatzbezogene Gefährdungsermittlung &amp; Sammel-GBU</p>
+    <p>Einsatzbezogene Gefährdungsermittlung &amp; Sammel-GBU <span id="autosave-badge" class="no-print" style="display:none; margin-left:6px; background:rgba(255,255,255,0.2); padding:2px 7px; border-radius:6px; font-size:0.74rem;">● Entwurf gesichert</span></p>
   </div>
   <div class="header-btns">
     <button class="btn btn-light" onclick="openArchive()">Archiv (<span id="arch-count">0</span>)</button>
@@ -536,6 +536,7 @@
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
         <button type="button" class="btn btn-primary" style="padding:7px 12px; font-size:0.82rem;" onclick="fillFullTeam()">Komplettes 4er-Team einfügen</button>
         <button type="button" class="btn btn-outline" style="padding:7px 12px; font-size:0.82rem;" onclick="openTeamModal()">⚙️ Stamm-Team verwalten</button>
+        <button type="button" class="btn btn-info" id="std-checks-btn-top" style="padding:7px 12px; font-size:0.82rem;" onclick="applyStandardChecks()">✓ Standard-Checks setzen</button>
       </div>
       <span style="font-size:0.78rem; color:var(--muted);">Namen &amp; Qualifikationen einmal speichern</span>
     </div>
@@ -583,7 +584,10 @@
 
   <!-- 4. Ausrüstung & Ort -->
   <div class="card">
-    <h2>4. Ausrüstung, Einsatzort &amp; Rettungskette</h2>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-bottom:2px solid var(--accent); padding-bottom:6px; margin-bottom:14px;">
+      <h2 style="margin:0; border:none; padding:0;">4. Ausrüstung, Einsatzort &amp; Rettungskette</h2>
+      <button type="button" class="btn btn-info no-print" id="std-checks-btn" style="padding:6px 12px; font-size:0.82rem;" onclick="applyStandardChecks()">✓ Standard-Checks setzen</button>
+    </div>
     <div class="check-grid">
       <label class="check-item"><input type="checkbox" data-field="aus_psa"> PSA vollständig &amp; geprüft</label>
       <label class="check-item"><input type="checkbox" data-field="aus_masch"> Maschinen &amp; Sägen geprüft</label>
@@ -773,11 +777,15 @@
 
 <script>
   const STORAGE_KEY = 'svlfg_baum_gbu_v1';
+  const DRAFT_STORAGE_KEY = 'svlfg_baum_gbu_draft_v1';
   const TEAM_STORAGE_KEY = 'svlfg_team_presets_v1';
   const FOLGETAG_NOTE = 'Folgetag (Mehrtagesbaustelle): Baumzustand unverändert zu Tag 1. Witterung, Absperrung, PSA und Personal vor Arbeitsbeginn geprüft.';
   let currentPhotos = [];
   let selectedIndices = new Set();
   let isUnsavedFolgetag = false;
+  let hasUnsavedChanges = false;
+  let isRestoringState = false;
+  let draftSaveTimer = null;
   let pdfNameManuallyEdited = false;
   const DEFAULT_DOC_TITLE = document.title;
 
@@ -823,6 +831,123 @@
     document.title = DEFAULT_DOC_TITLE;
   });
 
+  // Standard-Checks setzen (Basispunkte Personalunterweisung + Ausrüstung & Einsatzort)
+  function applyStandardChecks() {
+    const standardFields = [
+      'team_bespr', 'team_einget', 'team_komm', 'team_boden', 'team_eignung',
+      'aus_psa', 'aus_masch', 'aus_eh', 'aus_absperr',
+      'ort_wetter', 'ort_strom', 'ort_fall', 'ort_notruf'
+    ];
+    standardFields.forEach(key => {
+      const el = document.querySelector(`[data-field="${key}"]`);
+      if (el && el.type === 'checkbox') el.checked = true;
+    });
+    markDirtyAndSaveDraft();
+
+    ['std-checks-btn', 'std-checks-btn-top'].forEach(id => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        const orig = '✓ Standard-Checks setzen';
+        btn.textContent = '✓ Standard-Checks aktiv!';
+        setTimeout(() => { btn.textContent = orig; }, 1800);
+      }
+    });
+  }
+
+  // Automatischer Zwischenspeicher (Entwurfs-Autosave)
+  function updateAutosaveBadge(visible, text = '● Entwurf gesichert') {
+    const badge = document.getElementById('autosave-badge');
+    if (!badge) return;
+    badge.textContent = text;
+    badge.style.display = visible ? 'inline-block' : 'none';
+  }
+
+  function saveDraftNow() {
+    if (isRestoringState) return;
+    try {
+      const draft = collectData();
+      draft._hasUnsavedChanges = hasUnsavedChanges;
+      draft._isUnsavedFolgetag = isUnsavedFolgetag;
+      draft._pdfNameManuallyEdited = pdfNameManuallyEdited;
+      localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      updateAutosaveBadge(true, '● Entwurf gesichert');
+    } catch (e) {
+      // Ignorieren falls Speicherplatz durch sehr viele Fotos knapp wird
+    }
+  }
+
+  function markDirtyAndSaveDraft() {
+    if (isRestoringState) return;
+    hasUnsavedChanges = true;
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraftNow, 350);
+  }
+
+  function clearDraft() {
+    clearTimeout(draftSaveTimer);
+    localStorage.removeItem(DRAFT_STORAGE_KEY);
+    hasUnsavedChanges = false;
+    updateAutosaveBadge(false);
+  }
+
+  function loadDraftIfAvailable() {
+    try {
+      const raw = localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return false;
+      const draft = JSON.parse(raw);
+      if (!draft || typeof draft !== 'object') return false;
+
+      isRestoringState = true;
+      document.querySelectorAll('[data-field]').forEach(el => {
+        const key = el.getAttribute('data-field');
+        if (key in draft) {
+          if (el.type === 'checkbox') el.checked = !!draft[key];
+          else el.value = draft[key];
+        }
+      });
+
+      pdfNameManuallyEdited = !!draft._pdfNameManuallyEdited;
+      if (!pdfNameManuallyEdited) autoUpdatePdfName();
+
+      const loadedDauer = draft.dauer || 'Ganzer Tag';
+      setDauerValue(loadedDauer);
+      refreshTeamDropdowns();
+      setMode(draft.modus || 'einzel');
+
+      const list = document.getElementById('outliers-list');
+      list.innerHTML = '';
+      if (draft.outliers && draft.outliers.length) {
+        draft.outliers.forEach(o => addOutlier(o.nr, o.schaden, o.mass));
+      } else {
+        addOutlier();
+      }
+
+      currentPhotos = Array.isArray(draft.photos) ? draft.photos.map(p => ({ src: p.src, caption: p.caption || '' })) : [];
+      renderPhotos();
+
+      clearSig();
+      if (draft.sig) {
+        const img = new Image();
+        img.onload = () => ctx.drawImage(img, 0, 0);
+        img.src = draft.sig;
+      }
+
+      hasUnsavedChanges = !!draft._hasUnsavedChanges;
+      isUnsavedFolgetag = !!draft._isUnsavedFolgetag;
+      if (isUnsavedFolgetag) {
+        document.getElementById('folgetag-banner').style.display = 'block';
+      }
+      isRestoringState = false;
+      if (hasUnsavedChanges || isUnsavedFolgetag) {
+        updateAutosaveBadge(true, '● Entwurf wiederhergestellt');
+      }
+      return true;
+    } catch (e) {
+      isRestoringState = false;
+      return false;
+    }
+  }
+
   // Dauer Quick-Select logic
   function setDauerValue(val) {
     const cleanVal = (val && val.trim()) ? val.trim() : 'Ganzer Tag';
@@ -855,6 +980,7 @@
   function selectDauer(val, btnEl) {
     setDauerValue(val);
     document.getElementById('dauer-custom-wrap').style.display = 'none';
+    markDirtyAndSaveDraft();
   }
 
   function toggleCustomDauer() {
@@ -872,6 +998,7 @@
   }
 
   function onCustomDauerInput(val) {
+    markDirtyAndSaveDraft();
     const trimmed = val.trim();
     const display = trimmed || 'Ganzer Tag';
     document.getElementById('dauer-field').value = display;
@@ -1011,6 +1138,7 @@
       document.getElementById(`p_sktb_${rowIdx}`).checked = !!person.sktb;
       syncPrintName(rowIdx);
     }
+    markDirtyAndSaveDraft();
   }
 
   function fillFullTeam() {
@@ -1042,6 +1170,7 @@
       }
       syncPrintName(i);
     }
+    markDirtyAndSaveDraft();
   }
 
   function openTeamModal() {
@@ -1171,6 +1300,7 @@
     document.getElementById('lbl-baumart').textContent = mode === 'sammel'
       ? 'Baumart(en) & Anzahl (z. B. 25x Linde)'
       : 'Baumart';
+    markDirtyAndSaveDraft();
   }
 
   // Folgetag text helper
@@ -1180,6 +1310,7 @@
       field.value = field.value.trim() ? (FOLGETAG_NOTE + '\n' + field.value.trim()) : FOLGETAG_NOTE;
     }
     document.getElementById('folgetag-banner').style.display = 'block';
+    markDirtyAndSaveDraft();
   }
 
   // Outliers
@@ -1191,9 +1322,10 @@
       <input type="text" class="out-nr" placeholder="Baum-Nr." value="${nr}">
       <input type="text" class="out-schaden" placeholder="Schaden (z. B. Pilz, Riss)" value="${schaden}">
       <input type="text" class="out-mass" placeholder="Maßnahme (z. B. nur WAB)" value="${massnahme}">
-      <button type="button" class="btn btn-danger no-print" style="padding:8px 10px;" onclick="this.parentElement.remove()">✕</button>
+      <button type="button" class="btn btn-danger no-print" style="padding:8px 10px;" onclick="this.parentElement.remove(); markDirtyAndSaveDraft();">✕</button>
     `;
     list.appendChild(row);
+    if (!isRestoringState) markDirtyAndSaveDraft();
   }
   addOutlier();
 
@@ -1221,6 +1353,7 @@
           const dataUrl = c.toDataURL('image/jpeg', 0.68);
           currentPhotos.push({ src: dataUrl, caption: '' });
           renderPhotos();
+          markDirtyAndSaveDraft();
         };
         img.src = e.target.result;
       };
@@ -1248,12 +1381,16 @@
   }
 
   function updateCaption(idx, val) {
-    if (currentPhotos[idx]) currentPhotos[idx].caption = val;
+    if (currentPhotos[idx]) {
+      currentPhotos[idx].caption = val;
+      markDirtyAndSaveDraft();
+    }
   }
 
   function removePhoto(idx) {
     currentPhotos.splice(idx, 1);
     renderPhotos();
+    markDirtyAndSaveDraft();
   }
 
   // Signature Canvas
@@ -1287,7 +1424,7 @@
     ctx.stroke();
     e.preventDefault();
   }
-  function endDraw() { drawing = false; }
+  function endDraw() { if (drawing) { drawing = false; markDirtyAndSaveDraft(); } }
 
   canvas.addEventListener('mousedown', startDraw);
   canvas.addEventListener('mousemove', draw);
@@ -1298,6 +1435,7 @@
 
   function clearSig() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    markDirtyAndSaveDraft();
   }
 
   // Storage helpers
@@ -1337,6 +1475,7 @@
   }
 
   function loadData(data, modeType = 'open') {
+    isRestoringState = true;
     exitBatchPrint();
     document.querySelectorAll('[data-field]').forEach(el => {
       const key = el.getAttribute('data-field');
@@ -1367,19 +1506,23 @@
 
     if (modeType === 'folgetag') {
       document.getElementById('datum-field').valueAsDate = new Date();
-    pdfNameManuallyEdited = false;
-    autoUpdatePdfName();
       pdfNameManuallyEdited = false;
       autoUpdatePdfName();
       insertFolgetagText();
       isUnsavedFolgetag = true;
+      hasUnsavedChanges = true;
+      isRestoringState = false;
+      saveDraftNow();
     } else {
       isUnsavedFolgetag = false;
+      hasUnsavedChanges = false;
       if (data.sig) {
         const img = new Image();
         img.onload = () => ctx.drawImage(img, 0, 0);
         img.src = data.sig;
       }
+      isRestoringState = false;
+      clearDraft();
     }
     closeArchive();
   }
@@ -1390,6 +1533,7 @@
     list.unshift(data);
     if (setArchive(list)) {
       isUnsavedFolgetag = false;
+      clearDraft();
       alert('GBU wurde lokal auf dem Tablet gespeichert! Sie finden den Tag jetzt im Archiv (oben rechts) für das Sammel-PDF.');
     }
   }
@@ -1402,6 +1546,7 @@
         list.unshift(data);
         if (setArchive(list)) {
           isUnsavedFolgetag = false;
+          clearDraft();
         }
       }
     }
@@ -1494,9 +1639,15 @@
   }
 
   function resetForm() {
-    if (!confirm('Neues leeres Formular starten?')) return;
+    const confirmMsg = (hasUnsavedChanges || isUnsavedFolgetag)
+      ? 'Achtung: Die aktuelle GBU wurde noch nicht im Tablet-Archiv gespeichert! Alle aktuellen Eingaben gehen verloren.\n\nTrotzdem verwerfen und ein neues leeres Formular starten?'
+      : 'Neues leeres Formular starten?';
+    if (!confirm(confirmMsg)) return;
+
+    isRestoringState = true;
     exitBatchPrint();
     isUnsavedFolgetag = false;
+    clearDraft();
     document.querySelectorAll('[data-field]').forEach(el => {
       if (el.type === 'checkbox') el.checked = false;
       else if (el.id !== 'modus-field' && el.id !== 'dauer-field') el.value = '';
@@ -1513,6 +1664,7 @@
     currentPhotos = [];
     renderPhotos();
     clearSig();
+    isRestoringState = false;
   }
 
   // Single Print
@@ -1664,9 +1816,17 @@
     window.print();
   }
 
+  const formRootEl = document.getElementById('form-root');
+  formRootEl.addEventListener('input', markDirtyAndSaveDraft);
+  formRootEl.addEventListener('change', markDirtyAndSaveDraft);
+  window.addEventListener('pagehide', () => {
+    if (hasUnsavedChanges || isUnsavedFolgetag) saveDraftNow();
+  });
+
   autoUpdatePdfName();
   refreshTeamDropdowns();
   updateCount();
+  loadDraftIfAvailable();
 </script>
 </body>
 </html>
