@@ -1119,8 +1119,7 @@
   function insertFolgetagText() {
     const field = document.getElementById('bemerkungen-field');
     if (!field.value.includes('Folgetag (Mehrtagesbaustelle)')) {
-      field.value = field.value.trim() ? (FOLGETAG_NOTE + '
-' + field.value.trim()) : FOLGETAG_NOTE;
+      field.value = field.value.trim() ? (FOLGETAG_NOTE + '\n' + field.value.trim()) : FOLGETAG_NOTE;
     }
     document.getElementById('folgetag-banner').style.display = 'block';
   }
@@ -1528,8 +1527,7 @@
             <div><strong>Umfeld &amp; Stamm:</strong> ${getCheckedText(item, ['u_bodenriss','u_wurzel','s_defekt','s_pilz','s_faul','s_rinde'])}</div>
             <div><strong>Krone:</strong> ${getCheckedText(item, ['k_vital','k_totholz','k_zwiesel','k_ausbruch','k_insekt','k_kapp'])}</div>
             ${outliers.length ? `<div style="margin-top:4px;"><strong>Auffällige Einzelbäume:</strong> ${outliers.map(o => `[Nr. ${o.nr || '-'}: ${o.schaden || '-'} → ${o.mass || '-'}]`).join('; ')}</div>` : ''}
-            ${item.bemerkungen ? `<div style="margin-top:4px;"><strong>Bemerkungen:</strong> ${item.bemerkungen.replace(/
-/g, '<br>')}</div>` : ''}
+            ${item.bemerkungen ? `<div style="margin-top:4px;"><strong>Bemerkungen:</strong> ${item.bemerkungen.replace(/\n/g, '<br>')}</div>` : ''}
           </div>
 
           ${photos.length ? `
